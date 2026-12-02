@@ -150,48 +150,58 @@ class RootTrackAnalyzer {
       double pullsYMin;
       double pullsYMax;
 
-      /// Momentum hists parameters
-      std::size_t momentumXBins;
-      double momentumXMin;
-      double momentumXMax;
+      /// Reference surface hists parameters
+      struct ReferenceSurfaceOptions {
+        /// Momentum hists parameters
+        std::size_t momentumXBins;
+        double momentumXMin;
+        double momentumXMax;
 
-      std::size_t momentumYBins;
-      double momentumYMin;
-      double momentumYMax;
+        std::size_t momentumYBins;
+        double momentumYMin;
+        double momentumYMax;
 
-      std::size_t momentumZBins;
-      double momentumZMin;
-      double momentumZMax;
+        std::size_t momentumZBins;
+        double momentumZMin;
+        double momentumZMax;
 
-      /// Momentum direction hists parameters
-      std::size_t momentumDirXBins;
-      double momentumDirXMin;
-      double momentumDirXMax;
+        /// Momentum direction hists parameters
+        std::size_t momentumDirXBins;
+        double momentumDirXMin;
+        double momentumDirXMax;
 
-      std::size_t momentumDirYBins;
-      double momentumDirYMin;
-      double momentumDirYMax;
+        std::size_t momentumDirYBins;
+        double momentumDirYMin;
+        double momentumDirYMax;
 
-      std::size_t momentumDirZBins;
-      double momentumDirZMin;
-      double momentumDirZMax;
+        std::size_t momentumDirZBins;
+        double momentumDirZMin;
+        double momentumDirZMax;
 
-      std::size_t momentumPhiBins;
-      double momentumPhiMin;
-      double momentumPhiMax;
+        std::size_t momentumPhiBins;
+        double momentumPhiMin;
+        double momentumPhiMax;
 
-      std::size_t momentumThetaBins;
-      double momentumThetaMin;
-      double momentumThetaMax;
+        std::size_t momentumThetaBins;
+        double momentumThetaMin;
+        double momentumThetaMax;
 
-      /// Vertex hists parameters
-      std::size_t vertexXBins;
-      double vertexXMin;
-      double vertexXMax;
+        /// Vertex hists parameters
+        std::size_t vertexXBins;
+        double vertexXMin;
+        double vertexXMax;
 
-      std::size_t vertexYBins;
-      double vertexYMin;
-      double vertexYMax;
+        std::size_t vertexYBins;
+        double vertexYMin;
+        double vertexYMax;
+      };
+
+      /// Reference surfaces plots, per reference surface geometry id (extra)
+      std::map<std::size_t, ReferenceSurfaceOptions> referenceSurfaces;
+
+      /// Primary reference surface geometry id (extra), its track
+      /// parameters are used in the plots against the track parameters
+      std::size_t primaryReferenceSurfaceId;
 
       /// Local track hits binning of a surface
       struct TrackHitsLocalBinning {
@@ -281,23 +291,29 @@ class RootTrackAnalyzer {
       std::map<std::size_t, TH1D> filteredPullsYHists;
       std::map<std::size_t, TH1D> smoothedPullsYHists;
 
-      /// Momentum
-      TH1D originMomentumEstPxHist;
-      TH1D originMomentumEstPyHist;
-      TH1D originMomentumEstPzHist;
+      /// @brief reference surface plots
+      struct ReferenceSurface {
+        /// Momentum
+        TH1D originMomentumEstPxHist;
+        TH1D originMomentumEstPyHist;
+        TH1D originMomentumEstPzHist;
 
-      /// Momentum direction
-      TH1D originMomentumEstDxHist;
-      TH1D originMomentumEstDyHist;
-      TH1D originMomentumEstDzHist;
+        /// Momentum direction
+        TH1D originMomentumEstDxHist;
+        TH1D originMomentumEstDyHist;
+        TH1D originMomentumEstDzHist;
 
-      TH1D originMomentumEstPhiHist;
-      TH1D originMomentumEstThetaHist;
+        TH1D originMomentumEstPhiHist;
+        TH1D originMomentumEstThetaHist;
 
-      /// Vertex
-      TH2D vertexEstXYHist;
-      TH1D vertexEstXHist;
-      TH1D vertexEstYHist;
+        /// Vertex
+        TH2D vertexEstXYHist;
+        TH1D vertexEstXHist;
+        TH1D vertexEstYHist;
+      };
+
+      /// Reference surfaces plots, per reference surface geometry id
+      std::map<std::size_t, ReferenceSurface> referenceSurfaceHists;
 
       /// Track residuals vs track hit parameters
       std::map<std::size_t, TH2D> smoothedResidualsXTrackHitsLocalXHists;
@@ -525,15 +541,21 @@ class RootTrackAnalyzer {
     /// Chi2 smoothed cut
     double minChi2Smoothed = 0;
     double maxChi2Smoothed = std::numeric_limits<double>::max();
-    /// Vertex Z cut
-    double minVertexZ = -std::numeric_limits<double>::max();
-    double maxVertexZ = std::numeric_limits<double>::max();
-    /// Vertex Y cut
-    double minVertexY = -std::numeric_limits<double>::max();
-    double maxVertexY = std::numeric_limits<double>::max();
-    /// Momentum X cut
-    double minMomentumX = -std::numeric_limits<double>::max();
-    double maxMomentumX = std::numeric_limits<double>::max();
+    /// Reference surface cut window per reference surface geometry id
+    /// (extra), surfaces without a window are not cut on, tracks that
+    /// missed a surface with a window fail the cut
+    struct ReferenceSurfaceWindow {
+      /// Vertex Z cut
+      double minVertexZ = -std::numeric_limits<double>::max();
+      double maxVertexZ = std::numeric_limits<double>::max();
+      /// Vertex Y cut
+      double minVertexY = -std::numeric_limits<double>::max();
+      double maxVertexY = std::numeric_limits<double>::max();
+      /// Momentum X cut
+      double minMomentumX = -std::numeric_limits<double>::max();
+      double maxMomentumX = std::numeric_limits<double>::max();
+    };
+    std::map<std::size_t, ReferenceSurfaceWindow> referenceSurfaceCuts;
     /// Residuals of the residual window cut
     enum ResidualType : int {
       predicted = 0,
@@ -612,6 +634,17 @@ class RootTrackAnalyzer {
 
   /// @brief check the residual window cut on the current track
   bool passResidualCuts(const Options& opt) const;
+
+  /// @brief reference surface quantities of the reference surface cuts
+  enum class ReferenceSurfaceCut { vertexZ, vertexY, momentumX };
+
+  /// @brief check the reference surface window cut on the current track
+  bool passReferenceSurfaceCuts(const Options& opt,
+                                ReferenceSurfaceCut cut) const;
+
+  /// @brief index of the reference surface in the current track,
+  /// the number of track reference surfaces if the track does not have it
+  std::size_t referenceSurfaceIndex(std::size_t id) const;
 
   /// @brief fill the uncertainty plots with the current track
   void fillUncertainty(Stats& stats);
@@ -763,9 +796,15 @@ class RootTrackAnalyzer {
   TVectorD* m_boundTrackParametersGuess = nullptr;
   TMatrixD* m_boundTrackCovGuess = nullptr;
 
-  /// KF predicted bound track parameters
-  TVectorD* m_boundTrackParametersEst = nullptr;
-  TMatrixD* m_boundTrackCovEst = nullptr;
+  /// Geometry ids (extra) of the track reference surfaces
+  std::vector<std::size_t>* m_referenceSurfaceGeometryIds = nullptr;
+
+  /// Whether the track reached the reference surfaces
+  std::vector<bool>* m_referenceSurfaceReached = nullptr;
+
+  /// KF predicted bound track parameters at the reference surfaces
+  std::vector<TVectorD>* m_boundTrackParametersEst = nullptr;
+  std::vector<TMatrixD>* m_boundTrackCovEst = nullptr;
 
   /// Initial guess of the momentum at the IP
   TLorentzVector* m_originMomentumGuess = nullptr;
@@ -773,11 +812,11 @@ class RootTrackAnalyzer {
   /// Initial guess of the vertex at the IP
   TVector3* m_vertexGuess = nullptr;
 
-  /// KF predicted momentum at the IP
-  TLorentzVector* m_originMomentumEst = nullptr;
+  /// KF predicted momentum at the reference surfaces
+  std::vector<TLorentzVector>* m_originMomentumEst = nullptr;
 
-  /// KF predicted vertex at the IP
-  TVector3* m_vertexEst = nullptr;
+  /// KF predicted vertex at the reference surfaces
+  std::vector<TVector3>* m_vertexEst = nullptr;
 
   /// Chi2 of the track
   /// with respect ot the
