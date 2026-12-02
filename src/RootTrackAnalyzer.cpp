@@ -159,6 +159,22 @@ RootTrackAnalyzer::RootTrackAnalyzer(const Config &config) : m_cfg(config) {
   // Event EPICS DAQ number
   m_trackTree->SetBranchAddress("epicsDAQNumber", &m_epicsDAQNumber);
 
+  // Quadrupole triplet focuing energy
+  m_trackTree->SetBranchAddress("quadTripletFocusingEnergy",
+                                &m_quadTripletFocusingEnergy);
+
+  // Quadrupole triplet object z
+  m_trackTree->SetBranchAddress("quadTripletObjectZ", &m_quadTripletObjectZ);
+
+  // Quadrupole triplet image z
+  m_trackTree->SetBranchAddress("quadTripletImageZ", &m_quadTripletImageZ);
+
+  // Quadrupole triplet M12 transport matrix element
+  m_trackTree->SetBranchAddress("quadTripletM12", &m_quadTripletM12);
+
+  // Quadrupole triplet M34 transport matrix element
+  m_trackTree->SetBranchAddress("quadTripletM34", &m_quadTripletM34);
+
   // Magnet configuration as seen by track
   m_trackTree->SetBranchAddress("quad1Grad", &m_quad1Grad);
   m_trackTree->SetBranchAddress("quad2Grad", &m_quad2Grad);
@@ -340,6 +356,7 @@ void RootTrackAnalyzer::enableTrackBranches(const Options &opt) {
   // Branches needed by the cuts and the core plots
   std::vector<std::string> branches = {"eventId",
                                        "epicsParity",
+                                       "quadTripletFocusingEnergy",
                                        "xCount",
                                        "chi2Predicted",
                                        "chi2Filtered",
@@ -419,6 +436,7 @@ void RootTrackAnalyzer::process(const Options &opt) {
 
   enableTrackBranches(opt);
 
+  std::cout << "FILLING TRACK DATA\n";
   std::size_t nEntries = m_trackTree->GetEntries();
   std::unordered_map<std::size_t, std::size_t> tracksPerEvent;
   for (std::size_t i = 0; i < nEntries; i++) {
@@ -610,7 +628,9 @@ void RootTrackAnalyzer::fillCore(
   for (std::size_t j = 0; j < m_smoothedHitPulls->size(); j++) {
     std::size_t geoId = m_geometryIds->at(j);
 
-    core.nClustersHist.at(geoId).Fill(clustersPerChip.at(geoId));
+    if (geoId != 8) {
+      core.nClustersHist.at(geoId).Fill(clustersPerChip.at(geoId));
+    }
 
     // Residuals
     const auto &predictedRes = m_predictedHitResiduals->at(j);
@@ -981,11 +1001,19 @@ void RootTrackAnalyzer::Stats::Core::init(const std::string &prefix,
   for (int id : opt.chipIds) {
     std::string nameTrackHitsLocal =
         prefix + "TrackHitsLocal" + std::to_string(id);
-    trackHitsLocalHists.insert(
-        {id, TH2D(nameTrackHitsLocal.c_str(), nameTrackHitsLocal.c_str(),
-                  opt.trackHitsLocalBinsX, opt.trackHitsLocalMinX,
-                  opt.trackHitsLocalMaxX, opt.trackHitsLocalBinsY,
-                  opt.trackHitsLocalMinY, opt.trackHitsLocalMaxY)});
+    if (id != 8) {
+      trackHitsLocalHists.insert(
+          {id, TH2D(nameTrackHitsLocal.c_str(), nameTrackHitsLocal.c_str(),
+                    opt.trackHitsLocalBinsX, opt.trackHitsLocalMinX,
+                    opt.trackHitsLocalMaxX, opt.trackHitsLocalBinsY,
+                    opt.trackHitsLocalMinY, opt.trackHitsLocalMaxY)});
+
+    } else {
+      trackHitsLocalHists.insert(
+          {id, TH2D(nameTrackHitsLocal.c_str(), nameTrackHitsLocal.c_str(),
+                    opt.trackHitsLocalBinsX, -0.45, -0.3,
+                    opt.trackHitsLocalBinsY, 2.3, 2.5)});
+    }
   }
 
   // Residuals
