@@ -19,8 +19,12 @@ int main() {
   RootTrackAnalyzer analyzer(analyzerCfg);
 
   RootTrackAnalyzer::Stats::Options statsOpt{};
-  statsOpt.chipIds = {10, 12, 14, 16, 18};
+  statsOpt.chipIds = {8, 10, 12, 14, 16, 18};
   statsOpt.chipIdsMap = {{8, 10}, {6, 12}, {4, 14}, {2, 16}, {0, 18}};
+
+  // Constraint surface (IP measurement)
+  statsOpt.hasConstraintSurface = true;
+  statsOpt.constraintSurfaceId = 8;
 
   double chipHalfX = 14.97088;
   double chipHalfY = 6.88128;
@@ -69,6 +73,14 @@ int main() {
   statsOpt.trackHitsLocalMaxX = chipHalfX;
   statsOpt.trackHitsLocalMinY = -chipHalfY;
   statsOpt.trackHitsLocalMaxY = chipHalfY;
+
+  // Local constraint surface track hits hists parameters
+  statsOpt.constraintTrackHitsLocalBinsX = 1024;
+  statsOpt.constraintTrackHitsLocalBinsY = 512;
+  statsOpt.constraintTrackHitsLocalMinX = -0.45;
+  statsOpt.constraintTrackHitsLocalMaxX = -0.3;
+  statsOpt.constraintTrackHitsLocalMinY = 2.3;
+  statsOpt.constraintTrackHitsLocalMaxY = 2.5;
 
   statsOpt.trackHitsLocalPhiBins = 100;
   statsOpt.trackHitsLocalPhiMin = -M_PI / 2;

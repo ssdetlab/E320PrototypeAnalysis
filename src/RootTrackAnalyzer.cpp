@@ -628,7 +628,8 @@ void RootTrackAnalyzer::fillCore(
   for (std::size_t j = 0; j < m_smoothedHitPulls->size(); j++) {
     std::size_t geoId = m_geometryIds->at(j);
 
-    if (geoId != 8) {
+    // The constraint surface has no clusters
+    if (!stats.opt.isConstraintSurface(geoId)) {
       core.nClustersHist.at(geoId).Fill(clustersPerChip.at(geoId));
     }
 
@@ -874,6 +875,22 @@ double RootTrackAnalyzer::Stats::Uncertainty::RunningMoments::variance() const {
   return (n > 0) ? m2 / n : 0;
 }
 
+bool RootTrackAnalyzer::Stats::Options::isConstraintSurface(
+    std::size_t id) const {
+  return hasConstraintSurface && id == constraintSurfaceId;
+}
+
+RootTrackAnalyzer::Stats::Options::TrackHitsLocalBinning
+RootTrackAnalyzer::Stats::Options::trackHitsLocalBinning(std::size_t id) const {
+  if (isConstraintSurface(id)) {
+    return {constraintTrackHitsLocalBinsX, constraintTrackHitsLocalBinsY,
+            constraintTrackHitsLocalMinX,  constraintTrackHitsLocalMaxX,
+            constraintTrackHitsLocalMinY,  constraintTrackHitsLocalMaxY};
+  }
+  return {trackHitsLocalBinsX, trackHitsLocalBinsY, trackHitsLocalMinX,
+          trackHitsLocalMaxX,  trackHitsLocalMinY,  trackHitsLocalMaxY};
+}
+
 void RootTrackAnalyzer::Stats::init(const std::string &pfix,
                                     const Options &opt) {
   prefix = pfix;
@@ -962,6 +979,9 @@ void RootTrackAnalyzer::Stats::Core::init(const std::string &prefix,
 
   // Number of tracks/BX vs number of clusters/BX
   for (int id : opt.chipIds) {
+    if (opt.isConstraintSurface(id)) {
+      continue;
+    }
     std::string nameNClusters = prefix + "NClusters" + std::to_string(id);
     nClustersHist.insert(
         {id, TH1D(nameNClusters.c_str(), nameNClusters.c_str(),
@@ -1001,19 +1021,11 @@ void RootTrackAnalyzer::Stats::Core::init(const std::string &prefix,
   for (int id : opt.chipIds) {
     std::string nameTrackHitsLocal =
         prefix + "TrackHitsLocal" + std::to_string(id);
-    if (id != 8) {
-      trackHitsLocalHists.insert(
-          {id, TH2D(nameTrackHitsLocal.c_str(), nameTrackHitsLocal.c_str(),
-                    opt.trackHitsLocalBinsX, opt.trackHitsLocalMinX,
-                    opt.trackHitsLocalMaxX, opt.trackHitsLocalBinsY,
-                    opt.trackHitsLocalMinY, opt.trackHitsLocalMaxY)});
-
-    } else {
-      trackHitsLocalHists.insert(
-          {id, TH2D(nameTrackHitsLocal.c_str(), nameTrackHitsLocal.c_str(),
-                    opt.trackHitsLocalBinsX, -0.45, -0.3,
-                    opt.trackHitsLocalBinsY, 2.3, 2.5)});
-    }
+    auto hitsBinning = opt.trackHitsLocalBinning(id);
+    trackHitsLocalHists.insert(
+        {id, TH2D(nameTrackHitsLocal.c_str(), nameTrackHitsLocal.c_str(),
+                  hitsBinning.binsX, hitsBinning.minX, hitsBinning.maxX,
+                  hitsBinning.binsY, hitsBinning.minY, hitsBinning.maxY)});
   }
 
   // Residuals
@@ -1244,18 +1256,19 @@ void RootTrackAnalyzer::Stats::Core::init(const std::string &prefix,
 
   // Track residuals vs track hit parameters
   for (int id : opt.chipIds) {
+    auto hitsBinning = opt.trackHitsLocalBinning(id);
     std::string rxtxName =
         prefix + "SmoothedResidualsXTrackHitsLocalX" + std::to_string(id);
     smoothedResidualsXTrackHitsLocalXHists.insert(
-        {id, TH2D(rxtxName.c_str(), rxtxName.c_str(), opt.trackHitsLocalBinsX,
-                  opt.trackHitsLocalMinX, opt.trackHitsLocalMaxX,
-                  opt.residualsXBins, opt.residualsXMin, opt.residualsXMax)});
+        {id, TH2D(rxtxName.c_str(), rxtxName.c_str(), hitsBinning.binsX,
+                  hitsBinning.minX, hitsBinning.maxX, opt.residualsXBins,
+                  opt.residualsXMin, opt.residualsXMax)});
     std::string rxtyName =
         prefix + "SmoothedResidualsXTrackHitsLocalY" + std::to_string(id);
     smoothedResidualsXTrackHitsLocalYHists.insert(
-        {id, TH2D(rxtyName.c_str(), rxtyName.c_str(), opt.trackHitsLocalBinsY,
-                  opt.trackHitsLocalMinY, opt.trackHitsLocalMaxY,
-                  opt.residualsXBins, opt.residualsXMin, opt.residualsXMax)});
+        {id, TH2D(rxtyName.c_str(), rxtyName.c_str(), hitsBinning.binsY,
+                  hitsBinning.minY, hitsBinning.maxY, opt.residualsXBins,
+                  opt.residualsXMin, opt.residualsXMax)});
     std::string rxtphiName =
         prefix + "SmoothedResidualsXTrackHitsLocalPhi" + std::to_string(id);
     smoothedResidualsXTrackHitsLocalPhiHists.insert(
@@ -1266,15 +1279,15 @@ void RootTrackAnalyzer::Stats::Core::init(const std::string &prefix,
     std::string rytxName =
         prefix + "SmoothedResidualsYTrackHitsLocalX" + std::to_string(id);
     smoothedResidualsYTrackHitsLocalXHists.insert(
-        {id, TH2D(rytxName.c_str(), rytxName.c_str(), opt.trackHitsLocalBinsX,
-                  opt.trackHitsLocalMinX, opt.trackHitsLocalMaxX,
-                  opt.residualsYBins, opt.residualsYMin, opt.residualsYMax)});
+        {id, TH2D(rytxName.c_str(), rytxName.c_str(), hitsBinning.binsX,
+                  hitsBinning.minX, hitsBinning.maxX, opt.residualsYBins,
+                  opt.residualsYMin, opt.residualsYMax)});
     std::string rytyName =
         prefix + "SmoothedResidualsYTrackHitsLocalY" + std::to_string(id);
     smoothedResidualsYTrackHitsLocalYHists.insert(
-        {id, TH2D(rytyName.c_str(), rytyName.c_str(), opt.trackHitsLocalBinsY,
-                  opt.trackHitsLocalMinY, opt.trackHitsLocalMaxY,
-                  opt.residualsYBins, opt.residualsYMin, opt.residualsYMax)});
+        {id, TH2D(rytyName.c_str(), rytyName.c_str(), hitsBinning.binsY,
+                  hitsBinning.minY, hitsBinning.maxY, opt.residualsYBins,
+                  opt.residualsYMin, opt.residualsYMax)});
     std::string rytphiName =
         prefix + "SmoothedResidualsYTrackHitsLocalPhi" + std::to_string(id);
     smoothedResidualsYTrackHitsLocalPhiHists.insert(
@@ -1324,30 +1337,31 @@ void RootTrackAnalyzer::Stats::Core::init(const std::string &prefix,
 
   // Track pulls vs track hit parameters
   for (int id : opt.chipIds) {
+    auto hitsBinning = opt.trackHitsLocalBinning(id);
     std::string pxtxName =
         prefix + "SmoothedPullsXTrackHitsLocalX" + std::to_string(id);
     smoothedPullsXTrackHitsLocalXHists.insert(
-        {id, TH2D(pxtxName.c_str(), pxtxName.c_str(), opt.trackHitsLocalBinsX,
-                  opt.trackHitsLocalMinX, opt.trackHitsLocalMaxX,
-                  opt.pullsXBins, opt.pullsXMin, opt.pullsXMax)});
+        {id, TH2D(pxtxName.c_str(), pxtxName.c_str(), hitsBinning.binsX,
+                  hitsBinning.minX, hitsBinning.maxX, opt.pullsXBins,
+                  opt.pullsXMin, opt.pullsXMax)});
     std::string pxtyName =
         prefix + "SmoothedPullsXTrackHitsLocalY" + std::to_string(id);
     smoothedPullsXTrackHitsLocalYHists.insert(
-        {id, TH2D(pxtyName.c_str(), pxtyName.c_str(), opt.trackHitsLocalBinsY,
-                  opt.trackHitsLocalMinY, opt.trackHitsLocalMaxY,
-                  opt.pullsXBins, opt.pullsXMin, opt.pullsXMax)});
+        {id, TH2D(pxtyName.c_str(), pxtyName.c_str(), hitsBinning.binsY,
+                  hitsBinning.minY, hitsBinning.maxY, opt.pullsXBins,
+                  opt.pullsXMin, opt.pullsXMax)});
     std::string pytxName =
         prefix + "SmoothedPullsYTrackHitsLocalX" + std::to_string(id);
     smoothedPullsYTrackHitsLocalXHists.insert(
-        {id, TH2D(pytxName.c_str(), pytxName.c_str(), opt.trackHitsLocalBinsX,
-                  opt.trackHitsLocalMinX, opt.trackHitsLocalMaxX,
-                  opt.pullsYBins, opt.pullsYMin, opt.pullsYMax)});
+        {id, TH2D(pytxName.c_str(), pytxName.c_str(), hitsBinning.binsX,
+                  hitsBinning.minX, hitsBinning.maxX, opt.pullsYBins,
+                  opt.pullsYMin, opt.pullsYMax)});
     std::string pytyName =
         prefix + "SmoothedPullsYTrackHitsLocalY" + std::to_string(id);
     smoothedPullsYTrackHitsLocalYHists.insert(
-        {id, TH2D(pytyName.c_str(), pytyName.c_str(), opt.trackHitsLocalBinsY,
-                  opt.trackHitsLocalMinY, opt.trackHitsLocalMaxY,
-                  opt.pullsYBins, opt.pullsYMin, opt.pullsYMax)});
+        {id, TH2D(pytyName.c_str(), pytyName.c_str(), hitsBinning.binsY,
+                  hitsBinning.minY, hitsBinning.maxY, opt.pullsYBins,
+                  opt.pullsYMin, opt.pullsYMax)});
   }
 }
 
@@ -1391,9 +1405,11 @@ void RootTrackAnalyzer::Stats::Core::normalize(std::size_t nBXs,
   smoothedPullsYCumulativeHist.Scale(
       1.0 / smoothedPullsYCumulativeHist.Integral(), "width");
 
-  for (std::size_t geoId : opt.chipIds) {
-    nClustersHist.at(geoId).Scale(1.0 / nBXs);
+  for (auto &[geoId, hist] : nClustersHist) {
+    hist.Scale(1.0 / nBXs);
+  }
 
+  for (std::size_t geoId : opt.chipIds) {
     trackHitsLocalHists.at(geoId).Scale(1.0 / nBXs);
 
     filteredResidualsXYHists.at(geoId).Scale(1.0 / nBXs);
@@ -1516,7 +1532,7 @@ void RootTrackAnalyzer::Stats::Core::print(TCanvas &c,
 
   HistPainterConfig cfgNClusters;
   cfgNClusters.canvasXSize = 10000;
-  cfgNClusters.canvasYSize = 10000. / opt.chipIds.size();
+  cfgNClusters.canvasYSize = 10000. / nClustersHist.size();
   cfgNClusters.stats = true;
   cfgNClusters.xTitle = "N clusters/BX";
   cfgNClusters.yTitle = "Entries";
@@ -1535,8 +1551,8 @@ void RootTrackAnalyzer::Stats::Core::print(TCanvas &c,
   cfgNTracksNClusters.option = "colz";
 
   std::vector<std::pair<TH1 &, HistPainterConfig>> ncHists;
-  for (std::size_t id : opt.chipIds) {
-    ncHists.push_back({nClustersHist.at(id), cfgNClusters});
+  for (auto &[id, hist] : nClustersHist) {
+    ncHists.push_back({hist, cfgNClusters});
   }
 
   saveHist(c, cOption, ncHists);
@@ -2225,11 +2241,13 @@ void RootTrackAnalyzer::Stats::Uncertainty::init(const std::string &prefix,
     std::string nameLooTrackHitsErrorXTrackHitsLocalX =
         prefix + "LooTrackHitsErrorXTrackHitsLocalX" + std::to_string(id);
     looTrackHitsErrorXTrackHitsLocalXHists.insert(
-        {id, TH2D(nameLooTrackHitsErrorXTrackHitsLocalX.c_str(),
-                  nameLooTrackHitsErrorXTrackHitsLocalX.c_str(),
-                  opt.trackHitsLooErrorBinsX, opt.trackHitsLooErrorMinX,
-                  opt.trackHitsLooErrorMaxX, opt.trackHitsLocalBinsX,
-                  opt.trackHitsLocalMinX, opt.trackHitsLocalMaxX)});
+        {id,
+         TH2D(nameLooTrackHitsErrorXTrackHitsLocalX.c_str(),
+              nameLooTrackHitsErrorXTrackHitsLocalX.c_str(),
+              opt.trackHitsLooErrorBinsX, opt.trackHitsLooErrorMinX,
+              opt.trackHitsLooErrorMaxX, opt.trackHitsLocalBinning(id).binsX,
+              opt.trackHitsLocalBinning(id).minX,
+              opt.trackHitsLocalBinning(id).maxX)});
   }
 
   // Track residuals vs track hit errors
@@ -2549,26 +2567,27 @@ void RootTrackAnalyzer::Stats::Correlations::init(const std::string &prefix,
       std::advance(mit, m);
       std::size_t idM = chipIds_.at(m);
 
+      auto hitsBinningN = opt.trackHitsLocalBinning(idN);
+      auto hitsBinningM = opt.trackHitsLocalBinning(idM);
+
       std::string nameTrackHitsLocalXXHists = prefix + "TrackHitsLocalXX" +
                                               std::to_string(idN) +
                                               std::to_string(idM);
       trackHitsLocalXXHists.insert(
           {idN * 100 + idM,
            TH2D(nameTrackHitsLocalXXHists.c_str(),
-                nameTrackHitsLocalXXHists.c_str(), opt.trackHitsLocalBinsX,
-                opt.trackHitsLocalMinX, opt.trackHitsLocalMaxX,
-                opt.trackHitsLocalBinsX, opt.trackHitsLocalMinX,
-                opt.trackHitsLocalMaxX)});
+                nameTrackHitsLocalXXHists.c_str(), hitsBinningN.binsX,
+                hitsBinningN.minX, hitsBinningN.maxX, hitsBinningM.binsX,
+                hitsBinningM.minX, hitsBinningM.maxX)});
       std::string nameTrackHitsLocalYYHists = prefix + "TrackHitsLocalYY" +
                                               std::to_string(idN) +
                                               std::to_string(idM);
       trackHitsLocalYYHists.insert(
           {idN * 100 + idM,
            TH2D(nameTrackHitsLocalYYHists.c_str(),
-                nameTrackHitsLocalYYHists.c_str(), opt.trackHitsLocalBinsY,
-                opt.trackHitsLocalMinY, opt.trackHitsLocalMaxY,
-                opt.trackHitsLocalBinsY, opt.trackHitsLocalMinY,
-                opt.trackHitsLocalMaxY)});
+                nameTrackHitsLocalYYHists.c_str(), hitsBinningN.binsY,
+                hitsBinningN.minY, hitsBinningN.maxY, hitsBinningM.binsY,
+                hitsBinningM.minY, hitsBinningM.maxY)});
     }
   }
 

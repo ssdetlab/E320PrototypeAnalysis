@@ -35,6 +35,12 @@ class RootTrackAnalyzer {
       /// Map of Acts chip IDs to EUDAQ chip IDs
       std::map<std::size_t, std::size_t> chipIdsMap;
 
+      /// Flag to treat one of the chip ids as the constraint surface,
+      /// which has no clusters and its own local track hits ranges
+      bool hasConstraintSurface = false;
+      /// Constraint surface id
+      std::size_t constraintSurfaceId = 0;
+
       /// X count
       std::size_t xCountBins;
       double xCountMin;
@@ -87,6 +93,14 @@ class RootTrackAnalyzer {
       double trackHitsLocalMaxX;
       double trackHitsLocalMinY;
       double trackHitsLocalMaxY;
+
+      /// Local constraint surface track hits hists parameters
+      std::size_t constraintTrackHitsLocalBinsX;
+      std::size_t constraintTrackHitsLocalBinsY;
+      double constraintTrackHitsLocalMinX;
+      double constraintTrackHitsLocalMaxX;
+      double constraintTrackHitsLocalMinY;
+      double constraintTrackHitsLocalMaxY;
 
       /// Local track hits azimuth hists parameters
       std::size_t trackHitsLocalPhiBins;
@@ -178,6 +192,22 @@ class RootTrackAnalyzer {
       std::size_t vertexYBins;
       double vertexYMin;
       double vertexYMax;
+
+      /// Local track hits binning of a surface
+      struct TrackHitsLocalBinning {
+        std::size_t binsX;
+        std::size_t binsY;
+        double minX;
+        double maxX;
+        double minY;
+        double maxY;
+      };
+
+      /// @brief check whether the id is the constraint surface
+      bool isConstraintSurface(std::size_t id) const;
+
+      /// @brief local track hits binning of the chip or constraint surface
+      TrackHitsLocalBinning trackHitsLocalBinning(std::size_t id) const;
     };
 
     /// @brief core plots block
