@@ -299,7 +299,15 @@ RootTrackAnalyzer::RootTrackAnalyzer(const Config &config) : m_cfg(config) {
                                 &m_boundTrackParametersGuess);
   m_trackTree->SetBranchAddress("boundTrackCovGuess", &m_boundTrackCovGuess);
 
-  // KF predicted bound track parameters
+  // Geometry ids (extra) of the track reference surfaces
+  m_trackTree->SetBranchAddress("referenceSurfaceGeometryIds",
+                                &m_referenceSurfaceGeometryIds);
+
+  // Whether the track reached the reference surfaces
+  m_trackTree->SetBranchAddress("referenceSurfaceReached",
+                                &m_referenceSurfaceReached);
+
+  // KF predicted bound track parameters at the reference surfaces
   m_trackTree->SetBranchAddress("boundTrackParametersEst",
                                 &m_boundTrackParametersEst);
   m_trackTree->SetBranchAddress("boundTrackCovEst", &m_boundTrackCovEst);
@@ -310,10 +318,10 @@ RootTrackAnalyzer::RootTrackAnalyzer(const Config &config) : m_cfg(config) {
   // Initial guess of the vertex at the IP
   m_trackTree->SetBranchAddress("vertexGuess", &m_vertexGuess);
 
-  // KF predicted momentum at the IP
+  // KF predicted momentum at the reference surfaces
   m_trackTree->SetBranchAddress("originMomentumEst", &m_originMomentumEst);
 
-  // KF predicted vertex at the IP
+  // KF predicted vertex at the reference surfaces
   m_trackTree->SetBranchAddress("vertexEst", &m_vertexEst);
 
   // Chi2 of the track with respect ot the measurement
@@ -361,6 +369,8 @@ void RootTrackAnalyzer::enableTrackBranches(const Options &opt) {
                                        "chi2Predicted",
                                        "chi2Filtered",
                                        "chi2Smoothed",
+                                       "referenceSurfaceGeometryIds",
+                                       "referenceSurfaceReached",
                                        "vertexEst",
                                        "originMomentumEst",
                                        "dipoleStrength",
@@ -483,18 +493,15 @@ void RootTrackAnalyzer::process(const Options &opt) {
       continue;
     }
     stats.nPassedChi2Smoothed++;
-    if (m_vertexEst->Z() < opt.minVertexZ ||
-        m_vertexEst->Z() > opt.maxVertexZ) {
+    if (!passReferenceSurfaceCuts(opt, ReferenceSurfaceCut::vertexZ)) {
       continue;
     }
     stats.nPassedVertexZ++;
-    if (m_vertexEst->Y() < opt.minVertexY ||
-        m_vertexEst->Y() > opt.maxVertexY) {
+    if (!passReferenceSurfaceCuts(opt, ReferenceSurfaceCut::vertexY)) {
       continue;
     }
     stats.nPassedVertexY++;
-    if (m_originMomentumEst->Px() < opt.minMomentumX ||
-        m_originMomentumEst->Px() > opt.maxMomentumX) {
+    if (!passReferenceSurfaceCuts(opt, ReferenceSurfaceCut::momentumX)) {
       continue;
     }
     stats.nPassedMomentumZ++;
@@ -608,6 +615,48 @@ bool RootTrackAnalyzer::passResidualCuts(const Options &opt) const {
   return true;
 }
 
+bool RootTrackAnalyzer::passReferenceSurfaceCuts(
+    const Options &opt, ReferenceSurfaceCut cut) const {
+  for (const auto &[id, window] : opt.referenceSurfaceCuts) {
+    // Tracks that missed a reference surface with a window fail the cut
+    std::size_t iref = referenceSurfaceIndex(id);
+    if (iref == m_referenceSurfaceGeometryIds->size() ||
+        !m_referenceSurfaceReached->at(iref)) {
+      return false;
+    }
+
+    double value = 0;
+    double min = 0;
+    double max = 0;
+    switch (cut) {
+      case ReferenceSurfaceCut::vertexZ:
+        value = m_vertexEst->at(iref).Z();
+        min = window.minVertexZ;
+        max = window.maxVertexZ;
+        break;
+      case ReferenceSurfaceCut::vertexY:
+        value = m_vertexEst->at(iref).Y();
+        min = window.minVertexY;
+        max = window.maxVertexY;
+        break;
+      case ReferenceSurfaceCut::momentumX:
+        value = m_originMomentumEst->at(iref).Px();
+        min = window.minMomentumX;
+        max = window.maxMomentumX;
+        break;
+    }
+    if (value < min || value > max) {
+      return false;
+    }
+  }
+  return true;
+}
+
+std::size_t RootTrackAnalyzer::referenceSurfaceIndex(std::size_t id) const {
+  auto it = std::ranges::find(*m_referenceSurfaceGeometryIds, id);
+  return std::distance(m_referenceSurfaceGeometryIds->begin(), it);
+}
+
 void RootTrackAnalyzer::fillCore(
     Stats &stats,
     const std::unordered_map<std::size_t, std::size_t> &clustersPerChip) {
@@ -624,6 +673,12 @@ void RootTrackAnalyzer::fillCore(
 
   /// Chi2 functions
   core.chi2SmoothedXCountHist.Fill(m_chi2Smoothed, m_xCount);
+
+  // The plots against the track parameters use the primary reference surface
+  std::size_t primaryIdx =
+      referenceSurfaceIndex(stats.opt.primaryReferenceSurfaceId);
+  bool primaryReached = primaryIdx < m_referenceSurfaceGeometryIds->size() &&
+                        m_referenceSurfaceReached->at(primaryIdx);
 
   for (std::size_t j = 0; j < m_smoothedHitPulls->size(); j++) {
     std::size_t geoId = m_geometryIds->at(j);
@@ -703,21 +758,28 @@ void RootTrackAnalyzer::fillCore(
                     smoothedRes.Y());
 
     // Track residuals vs track parameters
-    auto &rxvxHist = core.smoothedResidualsXVertexEstXHists.at(geoId);
-    auto &rxvyHist = core.smoothedResidualsXVertexEstYHists.at(geoId);
-    auto &ryvxHist = core.smoothedResidualsYVertexEstXHists.at(geoId);
-    auto &ryvyHist = core.smoothedResidualsYVertexEstYHists.at(geoId);
+    if (primaryReached) {
+      const auto &vertexEst = m_vertexEst->at(primaryIdx);
+      const auto &originMomentumEst = m_originMomentumEst->at(primaryIdx);
 
-    auto &rxpyHist = core.smoothedResidualsXOriginMomentumEstPyHists.at(geoId);
-    auto &rypyHist = core.smoothedResidualsYOriginMomentumEstPyHists.at(geoId);
+      auto &rxvxHist = core.smoothedResidualsXVertexEstXHists.at(geoId);
+      auto &rxvyHist = core.smoothedResidualsXVertexEstYHists.at(geoId);
+      auto &ryvxHist = core.smoothedResidualsYVertexEstXHists.at(geoId);
+      auto &ryvyHist = core.smoothedResidualsYVertexEstYHists.at(geoId);
 
-    rxvxHist.Fill(-m_vertexEst->Z(), smoothedRes.X());
-    rxvyHist.Fill(m_vertexEst->Y(), smoothedRes.X());
-    ryvxHist.Fill(-m_vertexEst->Z(), smoothedRes.Y());
-    ryvyHist.Fill(m_vertexEst->Y(), smoothedRes.Y());
+      auto &rxpyHist =
+          core.smoothedResidualsXOriginMomentumEstPyHists.at(geoId);
+      auto &rypyHist =
+          core.smoothedResidualsYOriginMomentumEstPyHists.at(geoId);
 
-    rxpyHist.Fill(m_originMomentumEst->Py(), smoothedRes.X());
-    rypyHist.Fill(m_originMomentumEst->Py(), smoothedRes.Y());
+      rxvxHist.Fill(-vertexEst.Z(), smoothedRes.X());
+      rxvyHist.Fill(vertexEst.Y(), smoothedRes.X());
+      ryvxHist.Fill(-vertexEst.Z(), smoothedRes.Y());
+      ryvyHist.Fill(vertexEst.Y(), smoothedRes.Y());
+
+      rxpyHist.Fill(originMomentumEst.Py(), smoothedRes.X());
+      rypyHist.Fill(originMomentumEst.Py(), smoothedRes.Y());
+    }
 
     // Track pulls vs track hit parameters
     auto &pxhxHist = core.smoothedPullsXTrackHitsLocalXHists.at(geoId);
@@ -731,26 +793,40 @@ void RootTrackAnalyzer::fillCore(
     pyhyHist.Fill(trackHitLocal.Y(), smoothedPull.Y());
   }
 
-  // Momentum
-  core.originMomentumEstPxHist.Fill(-m_originMomentumEst->Pz());
-  core.originMomentumEstPyHist.Fill(m_originMomentumEst->Py());
-  core.originMomentumEstPzHist.Fill(m_originMomentumEst->Px());
+  // Reference surfaces
+  for (std::size_t iref = 0; iref < m_referenceSurfaceGeometryIds->size();
+       iref++) {
+    auto refHists = core.referenceSurfaceHists.find(
+        m_referenceSurfaceGeometryIds->at(iref));
+    if (refHists == core.referenceSurfaceHists.end() ||
+        !m_referenceSurfaceReached->at(iref)) {
+      continue;
+    }
+    auto &ref = refHists->second;
+    const auto &originMomentumEst = m_originMomentumEst->at(iref);
+    const auto &vertexEst = m_vertexEst->at(iref);
 
-  // Momentum direction
-  core.originMomentumEstDxHist.Fill(-m_originMomentumEst->Pz() /
-                                    m_originMomentumEst->P());
-  core.originMomentumEstDyHist.Fill(m_originMomentumEst->Py() /
-                                    m_originMomentumEst->P());
-  core.originMomentumEstDzHist.Fill(m_originMomentumEst->Px() /
-                                    m_originMomentumEst->P());
+    // Momentum
+    ref.originMomentumEstPxHist.Fill(-originMomentumEst.Pz());
+    ref.originMomentumEstPyHist.Fill(originMomentumEst.Py());
+    ref.originMomentumEstPzHist.Fill(originMomentumEst.Px());
 
-  core.originMomentumEstPhiHist.Fill(m_originMomentumEst->Phi());
-  core.originMomentumEstThetaHist.Fill(m_originMomentumEst->Theta());
+    // Momentum direction
+    ref.originMomentumEstDxHist.Fill(-originMomentumEst.Pz() /
+                                     originMomentumEst.P());
+    ref.originMomentumEstDyHist.Fill(originMomentumEst.Py() /
+                                     originMomentumEst.P());
+    ref.originMomentumEstDzHist.Fill(originMomentumEst.Px() /
+                                     originMomentumEst.P());
 
-  // Vertex
-  core.vertexEstXYHist.Fill(-m_vertexEst->Z(), m_vertexEst->Y());
-  core.vertexEstXHist.Fill(-m_vertexEst->Z());
-  core.vertexEstYHist.Fill(m_vertexEst->Y());
+    ref.originMomentumEstPhiHist.Fill(originMomentumEst.Phi());
+    ref.originMomentumEstThetaHist.Fill(originMomentumEst.Theta());
+
+    // Vertex
+    ref.vertexEstXYHist.Fill(-vertexEst.Z(), vertexEst.Y());
+    ref.vertexEstXHist.Fill(-vertexEst.Z());
+    ref.vertexEstYHist.Fill(vertexEst.Y());
+  }
 }
 
 void RootTrackAnalyzer::fillLeaveOneOut(Stats &stats) {
@@ -1201,60 +1277,85 @@ void RootTrackAnalyzer::Stats::Core::init(const std::string &prefix,
               opt.pullsYBins, opt.pullsYMin, opt.pullsYMax)});
   }
 
-  // Momentum
-  std::string nameOriginMomentumEstPxHist = prefix + "OriginMomentumEstPx";
-  originMomentumEstPxHist = TH1D(
-      nameOriginMomentumEstPxHist.c_str(), nameOriginMomentumEstPxHist.c_str(),
-      opt.momentumXBins, opt.momentumXMin, opt.momentumXMax);
-  std::string nameOriginMomentumEstPyHist = prefix + "OriginMomentumEstPy";
-  originMomentumEstPyHist = TH1D(
-      nameOriginMomentumEstPyHist.c_str(), nameOriginMomentumEstPyHist.c_str(),
-      opt.momentumYBins, opt.momentumYMin, opt.momentumYMax);
-  std::string nameOriginMomentumEstPzHist = prefix + "OriginMomentumEstPz";
-  originMomentumEstPzHist = TH1D(
-      nameOriginMomentumEstPzHist.c_str(), nameOriginMomentumEstPzHist.c_str(),
-      opt.momentumZBins, opt.momentumZMin, opt.momentumZMax);
+  // Reference surfaces
+  for (const auto &[refId, refOpt] : opt.referenceSurfaces) {
+    std::string refSuffix = std::to_string(refId);
+    ReferenceSurface ref;
 
-  // Momentum direction
-  std::string nameOriginMomentumEstDxHist = prefix + "OriginMomentumEstDx";
-  originMomentumEstDxHist = TH1D(
-      nameOriginMomentumEstDxHist.c_str(), nameOriginMomentumEstDxHist.c_str(),
-      opt.momentumDirXBins, opt.momentumDirXMin, opt.momentumDirXMax);
-  std::string nameOriginMomentumEstDyHist = prefix + "OriginMomentumEstDy";
-  originMomentumEstDyHist = TH1D(
-      nameOriginMomentumEstDyHist.c_str(), nameOriginMomentumEstDyHist.c_str(),
-      opt.momentumDirYBins, opt.momentumDirYMin, opt.momentumDirYMax);
-  std::string nameOriginMomentumEstDzHist = prefix + "OriginMomentumEstDz";
-  originMomentumEstDzHist = TH1D(
-      nameOriginMomentumEstDzHist.c_str(), nameOriginMomentumEstDzHist.c_str(),
-      opt.momentumDirZBins, opt.momentumDirZMin, opt.momentumDirZMax);
+    // Momentum
+    std::string nameOriginMomentumEstPxHist =
+        prefix + "OriginMomentumEstPx" + refSuffix;
+    ref.originMomentumEstPxHist =
+        TH1D(nameOriginMomentumEstPxHist.c_str(),
+             nameOriginMomentumEstPxHist.c_str(), refOpt.momentumXBins,
+             refOpt.momentumXMin, refOpt.momentumXMax);
+    std::string nameOriginMomentumEstPyHist =
+        prefix + "OriginMomentumEstPy" + refSuffix;
+    ref.originMomentumEstPyHist =
+        TH1D(nameOriginMomentumEstPyHist.c_str(),
+             nameOriginMomentumEstPyHist.c_str(), refOpt.momentumYBins,
+             refOpt.momentumYMin, refOpt.momentumYMax);
+    std::string nameOriginMomentumEstPzHist =
+        prefix + "OriginMomentumEstPz" + refSuffix;
+    ref.originMomentumEstPzHist =
+        TH1D(nameOriginMomentumEstPzHist.c_str(),
+             nameOriginMomentumEstPzHist.c_str(), refOpt.momentumZBins,
+             refOpt.momentumZMin, refOpt.momentumZMax);
 
-  std::string nameOriginMomentumEstPhiHist = prefix + "OriginMomentumEstPhi";
-  originMomentumEstPhiHist =
-      TH1D(nameOriginMomentumEstPhiHist.c_str(),
-           nameOriginMomentumEstPhiHist.c_str(), opt.momentumPhiBins,
-           opt.momentumPhiMin, opt.momentumPhiMax);
-  std::string nameOriginMomentumEstThetaHist =
-      prefix + "OriginMomentumEstTheta";
-  originMomentumEstThetaHist =
-      TH1D(nameOriginMomentumEstThetaHist.c_str(),
-           nameOriginMomentumEstThetaHist.c_str(), opt.momentumThetaBins,
-           opt.momentumThetaMin, opt.momentumThetaMax);
+    // Momentum direction
+    std::string nameOriginMomentumEstDxHist =
+        prefix + "OriginMomentumEstDx" + refSuffix;
+    ref.originMomentumEstDxHist =
+        TH1D(nameOriginMomentumEstDxHist.c_str(),
+             nameOriginMomentumEstDxHist.c_str(), refOpt.momentumDirXBins,
+             refOpt.momentumDirXMin, refOpt.momentumDirXMax);
+    std::string nameOriginMomentumEstDyHist =
+        prefix + "OriginMomentumEstDy" + refSuffix;
+    ref.originMomentumEstDyHist =
+        TH1D(nameOriginMomentumEstDyHist.c_str(),
+             nameOriginMomentumEstDyHist.c_str(), refOpt.momentumDirYBins,
+             refOpt.momentumDirYMin, refOpt.momentumDirYMax);
+    std::string nameOriginMomentumEstDzHist =
+        prefix + "OriginMomentumEstDz" + refSuffix;
+    ref.originMomentumEstDzHist =
+        TH1D(nameOriginMomentumEstDzHist.c_str(),
+             nameOriginMomentumEstDzHist.c_str(), refOpt.momentumDirZBins,
+             refOpt.momentumDirZMin, refOpt.momentumDirZMax);
 
-  // Vertex
-  std::string nameVertexEstXYHist = prefix + "VertexEstXY";
-  vertexEstXYHist =
-      TH2D(nameVertexEstXYHist.c_str(), nameVertexEstXYHist.c_str(),
-           opt.vertexXBins, opt.vertexXMin, opt.vertexXMax, opt.vertexYBins,
-           opt.vertexYMin, opt.vertexYMax);
-  std::string nameVertexEstXHist = prefix + "VertexEstX";
-  vertexEstXHist = TH1D(nameVertexEstXHist.c_str(), nameVertexEstXHist.c_str(),
-                        opt.vertexXBins, opt.vertexXMin, opt.vertexXMax);
-  std::string nameVertexEstYHist = prefix + "VertexEstY";
-  vertexEstYHist = TH1D(nameVertexEstYHist.c_str(), nameVertexEstYHist.c_str(),
-                        opt.vertexYBins, opt.vertexYMin, opt.vertexYMax);
+    std::string nameOriginMomentumEstPhiHist =
+        prefix + "OriginMomentumEstPhi" + refSuffix;
+    ref.originMomentumEstPhiHist =
+        TH1D(nameOriginMomentumEstPhiHist.c_str(),
+             nameOriginMomentumEstPhiHist.c_str(), refOpt.momentumPhiBins,
+             refOpt.momentumPhiMin, refOpt.momentumPhiMax);
+    std::string nameOriginMomentumEstThetaHist =
+        prefix + "OriginMomentumEstTheta" + refSuffix;
+    ref.originMomentumEstThetaHist =
+        TH1D(nameOriginMomentumEstThetaHist.c_str(),
+             nameOriginMomentumEstThetaHist.c_str(), refOpt.momentumThetaBins,
+             refOpt.momentumThetaMin, refOpt.momentumThetaMax);
+
+    // Vertex
+    std::string nameVertexEstXYHist = prefix + "VertexEstXY" + refSuffix;
+    ref.vertexEstXYHist =
+        TH2D(nameVertexEstXYHist.c_str(), nameVertexEstXYHist.c_str(),
+             refOpt.vertexXBins, refOpt.vertexXMin, refOpt.vertexXMax,
+             refOpt.vertexYBins, refOpt.vertexYMin, refOpt.vertexYMax);
+    std::string nameVertexEstXHist = prefix + "VertexEstX" + refSuffix;
+    ref.vertexEstXHist =
+        TH1D(nameVertexEstXHist.c_str(), nameVertexEstXHist.c_str(),
+             refOpt.vertexXBins, refOpt.vertexXMin, refOpt.vertexXMax);
+    std::string nameVertexEstYHist = prefix + "VertexEstY" + refSuffix;
+    ref.vertexEstYHist =
+        TH1D(nameVertexEstYHist.c_str(), nameVertexEstYHist.c_str(),
+             refOpt.vertexYBins, refOpt.vertexYMin, refOpt.vertexYMax);
+
+    referenceSurfaceHists.insert({refId, ref});
+  }
 
   // Track residuals vs track hit parameters
+  const auto &primaryOpt =
+      opt.referenceSurfaces.at(opt.primaryReferenceSurfaceId);
   for (int id : opt.chipIds) {
     auto hitsBinning = opt.trackHitsLocalBinning(id);
     std::string rxtxName =
@@ -1299,40 +1400,40 @@ void RootTrackAnalyzer::Stats::Core::init(const std::string &prefix,
     std::string rxvxName =
         prefix + "SmoothedResidualsXVertexEstX" + std::to_string(id);
     smoothedResidualsXVertexEstXHists.insert(
-        {id, TH2D(rxvxName.c_str(), rxvxName.c_str(), opt.vertexXBins,
-                  opt.vertexXMin, opt.vertexXMax, opt.residualsXBins,
-                  opt.residualsXMin, opt.residualsXMax)});
+        {id, TH2D(rxvxName.c_str(), rxvxName.c_str(), primaryOpt.vertexXBins,
+                  primaryOpt.vertexXMin, primaryOpt.vertexXMax,
+                  opt.residualsXBins, opt.residualsXMin, opt.residualsXMax)});
     std::string rxvyName =
         prefix + "SmoothedResidualsXVertexEstY" + std::to_string(id);
     smoothedResidualsXVertexEstYHists.insert(
-        {id, TH2D(rxvyName.c_str(), rxvyName.c_str(), opt.vertexYBins,
-                  opt.vertexYMin, opt.vertexYMax, opt.residualsXBins,
-                  opt.residualsXMin, opt.residualsXMax)});
+        {id, TH2D(rxvyName.c_str(), rxvyName.c_str(), primaryOpt.vertexYBins,
+                  primaryOpt.vertexYMin, primaryOpt.vertexYMax,
+                  opt.residualsXBins, opt.residualsXMin, opt.residualsXMax)});
     std::string ryvxName =
         prefix + "SmoothedResidualsYVertexEstX" + std::to_string(id);
     smoothedResidualsYVertexEstXHists.insert(
-        {id, TH2D(ryvxName.c_str(), ryvxName.c_str(), opt.vertexXBins,
-                  opt.vertexXMin, opt.vertexXMax, opt.residualsYBins,
-                  opt.residualsYMin, opt.residualsYMax)});
+        {id, TH2D(ryvxName.c_str(), ryvxName.c_str(), primaryOpt.vertexXBins,
+                  primaryOpt.vertexXMin, primaryOpt.vertexXMax,
+                  opt.residualsYBins, opt.residualsYMin, opt.residualsYMax)});
     std::string ryvyName =
         prefix + "SmoothedResidualsYVertexEstY" + std::to_string(id);
     smoothedResidualsYVertexEstYHists.insert(
-        {id, TH2D(ryvyName.c_str(), ryvyName.c_str(), opt.vertexYBins,
-                  opt.vertexYMin, opt.vertexYMax, opt.residualsYBins,
-                  opt.residualsYMin, opt.residualsYMax)});
+        {id, TH2D(ryvyName.c_str(), ryvyName.c_str(), primaryOpt.vertexYBins,
+                  primaryOpt.vertexYMin, primaryOpt.vertexYMax,
+                  opt.residualsYBins, opt.residualsYMin, opt.residualsYMax)});
 
     std::string rxpyName =
         prefix + "SmoothedResidualsXOriginMomentumEstPy" + std::to_string(id);
     smoothedResidualsXOriginMomentumEstPyHists.insert(
-        {id, TH2D(rxpyName.c_str(), rxpyName.c_str(), opt.momentumYBins,
-                  opt.momentumYMin, opt.momentumYMax, opt.residualsXBins,
-                  opt.residualsXMin, opt.residualsXMax)});
+        {id, TH2D(rxpyName.c_str(), rxpyName.c_str(), primaryOpt.momentumYBins,
+                  primaryOpt.momentumYMin, primaryOpt.momentumYMax,
+                  opt.residualsXBins, opt.residualsXMin, opt.residualsXMax)});
     std::string rypyName =
         prefix + "SmoothedResidualsYOriginMomentumEstPy" + std::to_string(id);
     smoothedResidualsYOriginMomentumEstPyHists.insert(
-        {id, TH2D(rypyName.c_str(), rypyName.c_str(), opt.momentumYBins,
-                  opt.momentumYMin, opt.momentumYMax, opt.residualsYBins,
-                  opt.residualsYMin, opt.residualsYMax)});
+        {id, TH2D(rypyName.c_str(), rypyName.c_str(), primaryOpt.momentumYBins,
+                  primaryOpt.momentumYMin, primaryOpt.momentumYMax,
+                  opt.residualsYBins, opt.residualsYMin, opt.residualsYMax)});
   }
 
   // Track pulls vs track hit parameters
@@ -1464,20 +1565,22 @@ void RootTrackAnalyzer::Stats::Core::normalize(std::size_t nBXs,
     smoothedPullsYTrackHitsLocalYHists.at(geoId).Scale(1.0 / nBXs);
   }
 
-  originMomentumEstPxHist.Scale(1.0 / nBXs);
-  originMomentumEstPyHist.Scale(1.0 / nBXs);
-  originMomentumEstPzHist.Scale(1.0 / nBXs);
+  for (auto &[refId, ref] : referenceSurfaceHists) {
+    ref.originMomentumEstPxHist.Scale(1.0 / nBXs);
+    ref.originMomentumEstPyHist.Scale(1.0 / nBXs);
+    ref.originMomentumEstPzHist.Scale(1.0 / nBXs);
 
-  originMomentumEstDxHist.Scale(1.0 / nBXs);
-  originMomentumEstDyHist.Scale(1.0 / nBXs);
-  originMomentumEstDzHist.Scale(1.0 / nBXs);
+    ref.originMomentumEstDxHist.Scale(1.0 / nBXs);
+    ref.originMomentumEstDyHist.Scale(1.0 / nBXs);
+    ref.originMomentumEstDzHist.Scale(1.0 / nBXs);
 
-  originMomentumEstPhiHist.Scale(1.0 / nBXs);
-  originMomentumEstThetaHist.Scale(1.0 / nBXs);
+    ref.originMomentumEstPhiHist.Scale(1.0 / nBXs);
+    ref.originMomentumEstThetaHist.Scale(1.0 / nBXs);
 
-  vertexEstXYHist.Scale(1.0 / nBXs);
-  vertexEstXHist.Scale(1.0 / nBXs);
-  vertexEstYHist.Scale(1.0 / nBXs);
+    ref.vertexEstXYHist.Scale(1.0 / nBXs);
+    ref.vertexEstXHist.Scale(1.0 / nBXs);
+    ref.vertexEstYHist.Scale(1.0 / nBXs);
+  }
 }
 
 void RootTrackAnalyzer::Stats::Core::print(TCanvas &c,
@@ -1761,11 +1864,6 @@ void RootTrackAnalyzer::Stats::Core::print(TCanvas &c,
   cfgPz.xAdjustDivisions = true;
   cfgPz.xNDivisions = 5;
 
-  saveHist(c, cOption,
-           {{originMomentumEstPxHist, cfgPx},
-            {originMomentumEstPyHist, cfgPy},
-            {originMomentumEstPzHist, cfgPz}});
-
   // Momentum direction
   HistPainterConfig cfgDx;
   cfgDx.canvasXSize = 10000;
@@ -1797,11 +1895,6 @@ void RootTrackAnalyzer::Stats::Core::print(TCanvas &c,
   cfgDz.xAdjustDivisions = true;
   cfgDz.xNDivisions = 5;
 
-  saveHist(c, cOption,
-           {{originMomentumEstDxHist, cfgDx},
-            {originMomentumEstDyHist, cfgDy},
-            {originMomentumEstDzHist, cfgDz}});
-
   HistPainterConfig cfgMomPhi;
   cfgMomPhi.canvasXSize = 10000;
   cfgMomPhi.canvasYSize = 10000. / 2;
@@ -1822,17 +1915,12 @@ void RootTrackAnalyzer::Stats::Core::print(TCanvas &c,
   cfgMomTheta.xAdjustDivisions = true;
   cfgMomTheta.xNDivisions = 5;
 
-  saveHist(c, cOption,
-           {{originMomentumEstPhiHist, cfgMomPhi},
-            {originMomentumEstThetaHist, cfgMomTheta}});
-
   // Vertex
   HistPainterConfig cfgVxVy;
   cfgVxVy.stats = true;
   cfgVxVy.xTitle = "v_{x}, [mm]";
   cfgVxVy.yTitle = "v_{y}, [mm]";
   cfgVxVy.option = "col";
-  saveHist(c, cOption, {vertexEstXYHist, cfgVxVy});
 
   HistPainterConfig cfgVx;
   cfgVx.canvasXSize = 10000;
@@ -1854,7 +1942,23 @@ void RootTrackAnalyzer::Stats::Core::print(TCanvas &c,
   cfgVy.xAdjustDivisions = true;
   cfgVy.xNDivisions = 5;
 
-  saveHist(c, cOption, {{vertexEstXHist, cfgVx}, {vertexEstYHist, cfgVy}});
+  // Momentum, momentum direction and vertex plots per reference surface
+  for (auto &[refId, ref] : referenceSurfaceHists) {
+    saveHist(c, cOption,
+             {{ref.originMomentumEstPxHist, cfgPx},
+              {ref.originMomentumEstPyHist, cfgPy},
+              {ref.originMomentumEstPzHist, cfgPz}});
+    saveHist(c, cOption,
+             {{ref.originMomentumEstDxHist, cfgDx},
+              {ref.originMomentumEstDyHist, cfgDy},
+              {ref.originMomentumEstDzHist, cfgDz}});
+    saveHist(c, cOption,
+             {{ref.originMomentumEstPhiHist, cfgMomPhi},
+              {ref.originMomentumEstThetaHist, cfgMomTheta}});
+    saveHist(c, cOption, {ref.vertexEstXYHist, cfgVxVy});
+    saveHist(c, cOption,
+             {{ref.vertexEstXHist, cfgVx}, {ref.vertexEstYHist, cfgVy}});
+  }
 
   // Track residuals vs track hit parameters
   HistPainterConfig cfgRxHx;

@@ -129,48 +129,55 @@ int main() {
   statsOpt.pullsYMin = -5;
   statsOpt.pullsYMax = 5;
 
+  // Reference surfaces hists parameters, the primary reference surface is
+  // the tracking reference surface (geometry id extra 2)
+  statsOpt.primaryReferenceSurfaceId = 2;
+  RootTrackAnalyzer::Stats::Options::ReferenceSurfaceOptions primaryRefOpt{};
+
   // Momentum hists parameters
-  statsOpt.momentumXBins = 300;
-  statsOpt.momentumXMin = -0.05;
-  statsOpt.momentumXMax = 0.05;
+  primaryRefOpt.momentumXBins = 300;
+  primaryRefOpt.momentumXMin = -0.05;
+  primaryRefOpt.momentumXMax = 0.05;
 
-  statsOpt.momentumYBins = 100;
-  statsOpt.momentumYMin = 0.03;
-  statsOpt.momentumYMax = 0.07;
+  primaryRefOpt.momentumYBins = 100;
+  primaryRefOpt.momentumYMin = 0.03;
+  primaryRefOpt.momentumYMax = 0.07;
 
-  statsOpt.momentumZBins = 300;
-  statsOpt.momentumZMin = 0;
-  statsOpt.momentumZMax = 10;
+  primaryRefOpt.momentumZBins = 300;
+  primaryRefOpt.momentumZMin = 0;
+  primaryRefOpt.momentumZMax = 10;
 
   // Momentum direction hists parameters
-  statsOpt.momentumDirXBins = 300;
-  statsOpt.momentumDirXMin = -0.1;
-  statsOpt.momentumDirXMax = 0.1;
+  primaryRefOpt.momentumDirXBins = 300;
+  primaryRefOpt.momentumDirXMin = -0.1;
+  primaryRefOpt.momentumDirXMax = 0.1;
 
-  statsOpt.momentumDirYBins = 1000;
-  statsOpt.momentumDirYMin = 0.02;
-  statsOpt.momentumDirYMax = 0.045;
+  primaryRefOpt.momentumDirYBins = 1000;
+  primaryRefOpt.momentumDirYMin = 0.02;
+  primaryRefOpt.momentumDirYMax = 0.045;
 
-  statsOpt.momentumDirZBins = 300;
-  statsOpt.momentumDirZMin = 0.9;
-  statsOpt.momentumDirZMax = 1;
+  primaryRefOpt.momentumDirZBins = 300;
+  primaryRefOpt.momentumDirZMin = 0.9;
+  primaryRefOpt.momentumDirZMax = 1;
 
-  statsOpt.momentumPhiBins = 300;
-  statsOpt.momentumPhiMin = 0.02;
-  statsOpt.momentumPhiMax = 0.05;
+  primaryRefOpt.momentumPhiBins = 300;
+  primaryRefOpt.momentumPhiMin = 0.02;
+  primaryRefOpt.momentumPhiMax = 0.05;
 
-  statsOpt.momentumThetaBins = 300;
-  statsOpt.momentumThetaMin = 1.55;
-  statsOpt.momentumThetaMax = 1.59;
+  primaryRefOpt.momentumThetaBins = 300;
+  primaryRefOpt.momentumThetaMin = 1.55;
+  primaryRefOpt.momentumThetaMax = 1.59;
 
   // Vertex hists parameters
-  statsOpt.vertexXBins = 300;
-  statsOpt.vertexXMin = -100;
-  statsOpt.vertexXMax = 100;
+  primaryRefOpt.vertexXBins = 300;
+  primaryRefOpt.vertexXMin = -100;
+  primaryRefOpt.vertexXMax = 100;
 
-  statsOpt.vertexYBins = 300;
-  statsOpt.vertexYMin = -100;
-  statsOpt.vertexYMax = 100;
+  primaryRefOpt.vertexYBins = 300;
+  primaryRefOpt.vertexYMin = -100;
+  primaryRefOpt.vertexYMax = 100;
+
+  statsOpt.referenceSurfaces = {{2, primaryRefOpt}};
 
   RootTrackAnalyzer::Options analyzerOpt;
   analyzerOpt.prefix = prefix;
@@ -197,12 +204,7 @@ int main() {
   analyzerOpt.maxChi2Filtered = 1e9;
   analyzerOpt.minChi2Smoothed = 0;
   analyzerOpt.maxChi2Smoothed = 1e9;
-  analyzerOpt.minVertexZ = -1e9;
-  analyzerOpt.maxVertexZ = 1e9;
-  analyzerOpt.minVertexY = -1e9;
-  analyzerOpt.maxVertexY = 1e9;
-  analyzerOpt.minMomentumX = 0.0;
-  analyzerOpt.maxMomentumX = 10.0;
+  analyzerOpt.referenceSurfaceCuts = {{2, {-1e9, 1e9, -1e9, 1e9, 0.0, 10.0}}};
 
   // // --------------------------------------------------
   // // High chi2 filtered
@@ -218,12 +220,7 @@ int main() {
   // analyzerOpt.maxChi2Filtered = 1e9;
   // analyzerOpt.minChi2Smoothed = 1750;
   // analyzerOpt.maxChi2Smoothed = 3400;
-  // analyzerOpt.minVertexZ = -30;
-  // analyzerOpt.maxVertexZ = 0;
-  // analyzerOpt.minVertexY = -30;
-  // analyzerOpt.maxVertexY = 0;
-  // analyzerOpt.minMomentumX = 0.0;
-  // analyzerOpt.maxMomentumX = 10.0;
+  // analyzerOpt.referenceSurfaceCuts = {{2, {-30, 0, -30, 0, 0.0, 10.0}}};
   // analyzerOpt.residualCutType = RootTrackAnalyzer::Options::smoothed;
   // analyzerOpt.residualCuts = {{16, {0.0, 0.06, -0.075, -0.005}}};
 
@@ -240,12 +237,7 @@ int main() {
   // analyzerOpt.maxChi2Filtered = 1e9;
   // analyzerOpt.minChi2Smoothed = 0;
   // analyzerOpt.maxChi2Smoothed = 30;
-  // analyzerOpt.minVertexZ = -20;
-  // analyzerOpt.maxVertexZ = 0;
-  // analyzerOpt.minVertexY = -20;
-  // analyzerOpt.maxVertexY = 0;
-  // analyzerOpt.minMomentumX = 0;
-  // analyzerOpt.maxMomentumX = 10;
+  // analyzerOpt.referenceSurfaceCuts = {{2, {-20, 0, -20, 0, 0, 10}}};
 
   // // --------------------------------------------------
   // // Low chi2 filtered
@@ -261,12 +253,7 @@ int main() {
   // analyzerOpt.maxChi2Filtered = 1e9;
   // analyzerOpt.minChi2Smoothed = 750;
   // analyzerOpt.maxChi2Smoothed = 2000;
-  // analyzerOpt.minVertexZ = -10;
-  // analyzerOpt.maxVertexZ = 10;
-  // analyzerOpt.minVertexY = -10;
-  // analyzerOpt.maxVertexY = 10;
-  // analyzerOpt.minMomentumX = 1.0;
-  // analyzerOpt.maxMomentumX = 10.0;
+  // analyzerOpt.referenceSurfaceCuts = {{2, {-10, 10, -10, 10, 1.0, 10.0}}};
   // analyzerOpt.residualCutType = RootTrackAnalyzer::Options::smoothed;
   // analyzerOpt.residualCuts = {{16, {0.0, 0.06, -0.075, -0.005}}};
 
@@ -284,12 +271,8 @@ int main() {
   // analyzerOpt.maxChi2Filtered = 1e9;
   // analyzerOpt.minChi2Smoothed = 0;
   // analyzerOpt.maxChi2Smoothed = 1e9;
-  // analyzerOpt.minVertexZ = -1e9;
-  // analyzerOpt.maxVertexZ = 1e9;
-  // analyzerOpt.minVertexY = -1e9;
-  // analyzerOpt.maxVertexY = 1e9;
-  // analyzerOpt.minMomentumX = 0.0;
-  // analyzerOpt.maxMomentumX = 10.0;
+  // analyzerOpt.referenceSurfaceCuts = {{2, {-1e9, 1e9, -1e9, 1e9,
+  // 0.0, 10.0}}};
 
   analyzer.process(analyzerOpt);
 
