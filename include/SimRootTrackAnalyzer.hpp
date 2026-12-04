@@ -5,8 +5,11 @@
 #include <map>
 #include <set>
 #include <string>
+#include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
+#include "TCanvas.h"
 #include "TChain.h"
 #include "TF1.h"
 #include "TFile.h"
@@ -28,8 +31,11 @@ class SimRootTrackAnalyzer {
       /// Chip ids
       std::set<std::size_t> chipIds;
 
-      /// Map of Acts chip IDs to EUDAQ chip IDs
-      std::map<std::size_t, std::size_t> chipIdsMap;
+      /// Flag to treat one of the chip ids as the constraint surface,
+      /// which has no clusters and its own local track hits ranges
+      bool hasConstraintSurface = false;
+      /// Constraint surface id
+      std::size_t constraintSurfaceId = 0;
 
       /// Captured track size
       std::size_t capturedTrackSizeBins;
@@ -85,6 +91,19 @@ class SimRootTrackAnalyzer {
       double trackHitsLocalMaxX;
       double trackHitsLocalMinY;
       double trackHitsLocalMaxY;
+
+      /// Local constraint surface track hits hists parameters
+      std::size_t constraintTrackHitsLocalBinsX;
+      std::size_t constraintTrackHitsLocalBinsY;
+      double constraintTrackHitsLocalMinX;
+      double constraintTrackHitsLocalMaxX;
+      double constraintTrackHitsLocalMinY;
+      double constraintTrackHitsLocalMaxY;
+
+      /// Local track hits azimuth hists parameters
+      std::size_t trackHitsLocalPhiBins;
+      double trackHitsLocalPhiMin;
+      double trackHitsLocalPhiMax;
 
       /// Track hits errors parameters
       std::size_t trackHitsErrorBinsX;
@@ -181,6 +200,244 @@ class SimRootTrackAnalyzer {
       /// Primary reference surface geometry id (extra), its track
       /// parameters are used in the plots against the track parameters
       std::size_t primaryReferenceSurfaceId;
+
+      /// Local track hits binning of a surface
+      struct TrackHitsLocalBinning {
+        std::size_t binsX;
+        std::size_t binsY;
+        double minX;
+        double maxX;
+        double minY;
+        double maxY;
+      };
+
+      /// @brief check whether the id is the constraint surface
+      bool isConstraintSurface(std::size_t id) const;
+
+      /// @brief local track hits binning of the chip or constraint surface
+      TrackHitsLocalBinning trackHitsLocalBinning(std::size_t id) const;
+    };
+
+    /// @brief core plots block
+    struct Core {
+      void init(const std::string& prefix, const Options& opt);
+
+      void normalize(std::size_t nBXs, const Options& opt);
+
+      void print(TCanvas& c, const std::string& cOptionFirst,
+                 const std::string& cOption, const Options& opt);
+
+      /// Cut flow
+      TH1D cutFlowHist;
+
+      /// Captured track size
+      TH1D capturedTrackSizeHist;
+
+      /// X count
+      TH1D xCountHist;
+
+      /// Mag conf hist
+      TH2D magnetConfHist;
+
+      /// Number of tracks/BX vs number of clusters/BX
+      std::map<std::size_t, TH1D> nClustersHist;
+      TH1D nTracksHist;
+      TH2D nTracksNClustersHist;
+
+      /// Chi2
+      TH1D chi2PredictedHist;
+      TH1D chi2FilteredHist;
+      TH1D chi2SmoothedHist;
+
+      /// Chi2 functions
+      TH2D chi2SmoothedXCountHist;
+      TH2D chi2SmoothedCapturedTrackSizeHist;
+
+      /// Local track hits
+      std::map<std::size_t, TH2D> trackHitsLocalHists;
+
+      /// Residuals
+      TH1D predictedResidualsXCumulativeHist;
+      TH1D filteredResidualsXCumulativeHist;
+      TH1D smoothedResidualsXCumulativeHist;
+
+      TH1D predictedResidualsYCumulativeHist;
+      TH1D filteredResidualsYCumulativeHist;
+      TH1D smoothedResidualsYCumulativeHist;
+
+      std::map<std::size_t, TH2D> filteredResidualsXYHists;
+      std::map<std::size_t, TH2D> smoothedResidualsXYHists;
+
+      std::map<std::size_t, TH1D> predictedResidualsXHists;
+      std::map<std::size_t, TH1D> filteredResidualsXHists;
+      std::map<std::size_t, TH1D> smoothedResidualsXHists;
+
+      std::map<std::size_t, TH1D> predictedResidualsYHists;
+      std::map<std::size_t, TH1D> filteredResidualsYHists;
+      std::map<std::size_t, TH1D> smoothedResidualsYHists;
+
+      /// Pulls
+      TH1D predictedPullsXCumulativeHist;
+      TH1D filteredPullsXCumulativeHist;
+      TH1D smoothedPullsXCumulativeHist;
+
+      TH1D predictedPullsYCumulativeHist;
+      TH1D filteredPullsYCumulativeHist;
+      TH1D smoothedPullsYCumulativeHist;
+
+      std::map<std::size_t, TH1D> predictedPullsXHists;
+      std::map<std::size_t, TH1D> filteredPullsXHists;
+      std::map<std::size_t, TH1D> smoothedPullsXHists;
+
+      std::map<std::size_t, TH1D> predictedPullsYHists;
+      std::map<std::size_t, TH1D> filteredPullsYHists;
+      std::map<std::size_t, TH1D> smoothedPullsYHists;
+
+      /// @brief reference surface plots
+      struct ReferenceSurface {
+        /// Momentum
+        TH1D originMomentumEstPxHist;
+        TH1D originMomentumEstPyHist;
+        TH1D originMomentumEstPzHist;
+
+        /// Momentum direction
+        TH1D originMomentumEstDxHist;
+        TH1D originMomentumEstDyHist;
+        TH1D originMomentumEstDzHist;
+
+        TH1D originMomentumEstPhiHist;
+        TH1D originMomentumEstThetaHist;
+
+        /// Vertex
+        TH2D vertexEstXYHist;
+        TH1D vertexEstXHist;
+        TH1D vertexEstYHist;
+      };
+
+      /// Reference surfaces plots, per reference surface geometry id
+      std::map<std::size_t, ReferenceSurface> referenceSurfaceHists;
+
+      /// Track residuals vs track hit parameters
+      std::map<std::size_t, TH2D> smoothedResidualsXTrackHitsLocalXHists;
+      std::map<std::size_t, TH2D> smoothedResidualsXTrackHitsLocalYHists;
+      std::map<std::size_t, TH2D> smoothedResidualsXTrackHitsLocalPhiHists;
+      std::map<std::size_t, TH2D> smoothedResidualsYTrackHitsLocalXHists;
+      std::map<std::size_t, TH2D> smoothedResidualsYTrackHitsLocalYHists;
+      std::map<std::size_t, TH2D> smoothedResidualsYTrackHitsLocalPhiHists;
+
+      /// Track residuals vs track parameters
+      std::map<std::size_t, TH2D> smoothedResidualsXVertexEstXHists;
+      std::map<std::size_t, TH2D> smoothedResidualsXVertexEstYHists;
+      std::map<std::size_t, TH2D> smoothedResidualsYVertexEstXHists;
+      std::map<std::size_t, TH2D> smoothedResidualsYVertexEstYHists;
+
+      std::map<std::size_t, TH2D> smoothedResidualsXOriginMomentumEstPyHists;
+      std::map<std::size_t, TH2D> smoothedResidualsYOriginMomentumEstPyHists;
+
+      /// Track pulls vs track hit parameters
+      std::map<std::size_t, TH2D> smoothedPullsXTrackHitsLocalXHists;
+      std::map<std::size_t, TH2D> smoothedPullsXTrackHitsLocalYHists;
+      std::map<std::size_t, TH2D> smoothedPullsYTrackHitsLocalXHists;
+      std::map<std::size_t, TH2D> smoothedPullsYTrackHitsLocalYHists;
+    };
+
+    /// @brief leave-one-out plots block
+    struct LeaveOneOut {
+      void init(const std::string& prefix, const Options& opt);
+
+      void normalize(std::size_t nBXs, const Options& opt);
+
+      void print(TCanvas& c, const std::string& cOption, const Options& opt);
+
+      /// Residuals
+      std::map<std::size_t, TH2D> leaveOneOutResidualsXYHists;
+      std::map<std::size_t, TH1D> leaveOneOutResidualsXHists;
+      std::map<std::size_t, TH1D> leaveOneOutResidualsYHists;
+
+      /// Pulls
+      std::map<std::size_t, TH1D> leaveOneOutPullsXHists;
+      std::map<std::size_t, TH1D> leaveOneOutPullsYHists;
+    };
+
+    /// @brief uncertainty analysis plots block
+    struct Uncertainty {
+      /// @brief running mean and variance (Welford)
+      struct RunningMoments {
+        std::size_t n = 0;
+        double mean = 0;
+        double m2 = 0;
+
+        void add(double x);
+
+        /// Population variance
+        double variance() const;
+      };
+
+      /// @brief track hit quantities kept for the
+      /// leave-one-out hit error estimation
+      struct HitRecord {
+        std::size_t geoId = 0;
+        double hitLocalX = 0;
+        double hitVarX = 0;
+        double hitVarY = 0;
+        double looStateVarX = 0;
+        double looStateVarY = 0;
+        double looResX = 0;
+        double looResY = 0;
+      };
+
+      void init(const std::string& prefix, const Options& opt);
+
+      /// Fill the leave-one-out hit error histograms
+      /// from the cached track hits
+      void finalize();
+
+      void normalize(std::size_t nBXs, const Options& opt);
+
+      void print(TCanvas& c, const std::string& cOption, const Options& opt);
+
+      /// Track hits errors
+      std::map<std::size_t, TH1D> trackHitsErrorXHists;
+      std::map<std::size_t, TH1D> trackHitsErrorYHists;
+      std::map<std::size_t, TH2D> trackHitsErrorXYHists;
+
+      std::map<std::size_t, TH1D> leaveOneOutTrackHitsErrorXHists;
+      std::map<std::size_t, TH1D> leaveOneOutTrackHitsErrorYHists;
+      std::map<std::size_t, TH2D> leaveOneOutTrackHitsErrorXYHists;
+
+      std::map<std::size_t, TH2D> looTrackHitsErrorModelTrackHitsErrorXHists;
+      std::map<std::size_t, TH2D> looTrackHitsErrorModelTrackHitsErrorYHists;
+
+      std::map<std::size_t, TH2D> looTrackHitsErrorXTrackHitsLocalXHists;
+
+      /// Track residuals vs track hit errors
+      std::map<std::size_t, TH2D> smoothedResidualsXTrackHitsErrorXHists;
+      std::map<std::size_t, TH2D> smoothedResidualsYTrackHitsErrorYHists;
+
+      /// Leave-one-out residuals moments per chip
+      std::map<std::size_t, RunningMoments> looResMomentsX;
+      std::map<std::size_t, RunningMoments> looResMomentsY;
+
+      /// Cached track hits
+      std::vector<HitRecord> hitRecords;
+    };
+
+    /// @brief global correlations plots block
+    struct Correlations {
+      void init(const std::string& prefix, const Options& opt);
+
+      void normalize(std::size_t nBXs);
+
+      void print(TCanvas& c, const std::string& cOption, const Options& opt,
+                 TH1D& dummy);
+
+      /// Local track hits correlations
+      std::map<std::size_t, TH2D> trackHitsLocalXXHists;
+      std::map<std::size_t, TH2D> trackHitsLocalYYHists;
+
+      /// Smoothed residuals correlations
+      std::map<std::size_t, TH2D> smoothedResidualsXXHists;
+      std::map<std::size_t, TH2D> smoothedResidualsYYHists;
     };
 
     Stats() = default;
@@ -189,6 +446,8 @@ class SimRootTrackAnalyzer {
 
     void init(const std::string& pfix, const Options& opt);
 
+    void normalize(std::size_t nBXs);
+
     void reset();
 
     void print();
@@ -196,7 +455,12 @@ class SimRootTrackAnalyzer {
     std::string prefix = "";
     std::set<std::size_t> chipIds;
 
-    /// Counters
+    /// Enabled plot blocks
+    bool leaveOneOutEnabled = false;
+    bool uncertaintyEnabled = false;
+    bool correlationsEnabled = false;
+
+    /// Counters and cut flow
     std::size_t nTotal = 0;
     std::size_t nPassedOccupancy = 0;
     std::size_t nPassedCapturedTracksSize = 0;
@@ -209,156 +473,15 @@ class SimRootTrackAnalyzer {
     std::size_t nPassedMomentumZ = 0;
     std::size_t nPassedResiduals = 0;
 
-    // Cut flow
-    TH1D cutFlowHist;
-
-    // Captured track size
-    TH1D capturedTrackSizeHist;
-
-    /// X count
-    TH1D xCountHist;
-
-    /// Mag conf hist
-    TH2D magnetConfHist;
-
-    /// Number of tracks/BX vs number of clusters/BX
-    std::map<std::size_t, TH1D> nClustersHist;
-    TH1D nTracksHist;
-    TH2D nTracksNClustersHist;
-
-    /// Cluster lengths hists
-    TH2D clusterLxLyHist;
-    TH1D clusterLxHist;
-    TH1D clusterLyHist;
-
-    /// Chi2
-    TH1D chi2PredictedHist;
-    TH1D chi2FilteredHist;
-    TH1D chi2SmoothedHist;
-
-    /// Chi2 functions
-    TH2D chi2SmoothedXCountHist;
-    TH2D chi2SmoothedCapturedTrackSizeHist;
-
-    /// Local track hits
-    std::map<std::size_t, TH2D> trackHitsLocalHists;
-
-    std::map<std::size_t, TH2D> trackHitsLocalXXHists;
-    std::map<std::size_t, TH2D> trackHitsLocalYYHists;
-
-    /// Track hits errors
-    std::map<std::size_t, TH1D> trackHitsErrorXHists;
-    std::map<std::size_t, TH1D> trackHitsErrorYHists;
-    std::map<std::size_t, TH2D> trackHitsErrorXYHists;
-
-    std::map<std::size_t, TH1D> leaveOneOutTrackHitsErrorXHists;
-    std::map<std::size_t, TH1D> leaveOneOutTrackHitsErrorYHists;
-    std::map<std::size_t, TH2D> leaveOneOutTrackHitsErrorXYHists;
-
-    std::map<std::size_t, TH2D> looTrackHitsErrorModelTrackHitsErrorXHists;
-    std::map<std::size_t, TH2D> looTrackHitsErrorModelTrackHitsErrorYHists;
-
-    std::map<std::size_t, TH2D> looTrackHitsErrorXTrackHitsLocalXHists;
-
-    /// Residuals
-    TH1D predictedResidualsXCumulativeHist;
-    TH1D filteredResidualsXCumulativeHist;
-    TH1D smoothedResidualsXCumulativeHist;
-
-    TH1D predictedResidualsYCumulativeHist;
-    TH1D filteredResidualsYCumulativeHist;
-    TH1D smoothedResidualsYCumulativeHist;
-
-    std::map<std::size_t, TH2D> filteredResidualsXYHists;
-    std::map<std::size_t, TH2D> smoothedResidualsXYHists;
-    std::map<std::size_t, TH2D> leaveOneOutResidualsXYHists;
-
-    std::map<std::size_t, TH2D> smoothedResidualsXXHists;
-    std::map<std::size_t, TH2D> smoothedResidualsYYHists;
-
-    std::map<std::size_t, TH1D> predictedResidualsXHists;
-    std::map<std::size_t, TH1D> filteredResidualsXHists;
-    std::map<std::size_t, TH1D> smoothedResidualsXHists;
-    std::map<std::size_t, TH1D> leaveOneOutResidualsXHists;
-
-    std::map<std::size_t, TH1D> predictedResidualsYHists;
-    std::map<std::size_t, TH1D> filteredResidualsYHists;
-    std::map<std::size_t, TH1D> smoothedResidualsYHists;
-    std::map<std::size_t, TH1D> leaveOneOutResidualsYHists;
-
-    /// Pulls
-    TH1D predictedPullsXCumulativeHist;
-    TH1D filteredPullsXCumulativeHist;
-    TH1D smoothedPullsXCumulativeHist;
-
-    TH1D predictedPullsYCumulativeHist;
-    TH1D filteredPullsYCumulativeHist;
-    TH1D smoothedPullsYCumulativeHist;
-
-    std::map<std::size_t, TH1D> predictedPullsXHists;
-    std::map<std::size_t, TH1D> filteredPullsXHists;
-    std::map<std::size_t, TH1D> smoothedPullsXHists;
-    std::map<std::size_t, TH1D> leaveOneOutPullsXHists;
-
-    std::map<std::size_t, TH1D> predictedPullsYHists;
-    std::map<std::size_t, TH1D> filteredPullsYHists;
-    std::map<std::size_t, TH1D> smoothedPullsYHists;
-    std::map<std::size_t, TH1D> leaveOneOutPullsYHists;
-
-    /// @brief reference surface plots
-    struct ReferenceSurface {
-      /// Momentum
-      TH1D originMomentumEstPxHist;
-      TH1D originMomentumEstPyHist;
-      TH1D originMomentumEstPzHist;
-
-      /// Momentum direction
-      TH1D originMomentumEstDxHist;
-      TH1D originMomentumEstDyHist;
-      TH1D originMomentumEstDzHist;
-
-      TH1D originMomentumEstPhiHist;
-      TH1D originMomentumEstThetaHist;
-
-      /// Vertex
-      TH2D vertexEstXYHist;
-      TH1D vertexEstXHist;
-      TH1D vertexEstYHist;
-    };
-
-    /// Reference surfaces plots, per reference surface geometry id
-    std::map<std::size_t, ReferenceSurface> referenceSurfaceHists;
-
-    /// Track residuals vs track hit parameters
-    std::map<std::size_t, TH2D> smoothedResidualsXTrackHitsLocalXHists;
-    std::map<std::size_t, TH2D> smoothedResidualsXTrackHitsLocalYHists;
-    std::map<std::size_t, TH2D> smoothedResidualsXTrackHitsLocalPhiHists;
-    std::map<std::size_t, TH2D> smoothedResidualsYTrackHitsLocalXHists;
-    std::map<std::size_t, TH2D> smoothedResidualsYTrackHitsLocalYHists;
-    std::map<std::size_t, TH2D> smoothedResidualsYTrackHitsLocalPhiHists;
-    std::map<std::size_t, TH2D> smoothedResidualsXTrackHitsErrorXHists;
-    std::map<std::size_t, TH2D> smoothedResidualsYTrackHitsErrorYHists;
-
-    /// Track residuals vs track parameters
-    std::map<std::size_t, TH2D> smoothedResidualsXVertexEstXHists;
-    std::map<std::size_t, TH2D> smoothedResidualsXVertexEstYHists;
-    std::map<std::size_t, TH2D> smoothedResidualsYVertexEstXHists;
-    std::map<std::size_t, TH2D> smoothedResidualsYVertexEstYHists;
-
-    std::map<std::size_t, TH2D> smoothedResidualsXOriginMomentumEstPyHists;
-    std::map<std::size_t, TH2D> smoothedResidualsYOriginMomentumEstPyHists;
-
-    /// Track pulls vs track hit parameters
-    std::map<std::size_t, TH2D> smoothedPullsXTrackHitsLocalXHists;
-    std::map<std::size_t, TH2D> smoothedPullsXTrackHitsLocalYHists;
-    std::map<std::size_t, TH2D> smoothedPullsYTrackHitsLocalXHists;
-    std::map<std::size_t, TH2D> smoothedPullsYTrackHitsLocalYHists;
+    /// Plot blocks
+    Core core;
+    LeaveOneOut leaveOneOut;
+    Uncertainty uncertainty;
+    Correlations correlations;
   };
 
   /// @brief nested configuration struct
   struct Config {
-    /// Chip ids
-    std::set<std::size_t> chipIds;
     /// Input track tree name
     std::string trackTreeName;
     /// Path to input track files directory
@@ -383,6 +506,9 @@ class SimRootTrackAnalyzer {
     /// Cluster occupancy range
     std::size_t minOcc;
     std::size_t maxOcc;
+    /// Per-chip cluster occupancy range, required on every chip
+    std::size_t minChipOcc = 0;
+    std::size_t maxChipOcc = std::numeric_limits<std::size_t>::max();
     /// Range of HT cell intersections counts
     std::size_t minXCount;
     std::size_t maxXCount;
@@ -410,10 +536,31 @@ class SimRootTrackAnalyzer {
       double maxMomentumX = std::numeric_limits<double>::max();
     };
     std::map<std::size_t, ReferenceSurfaceWindow> referenceSurfaceCuts;
-    /// Slicing step width in number of bins
-    std::size_t sliceStepSize = 20;
-    /// Slicing step width in number of bins
-    std::size_t sliceStepWidth = 20;
+    /// Residuals of the residual window cut
+    enum ResidualType : int {
+      predicted = 0,
+      filtered = 1,
+      smoothed = 2,
+      leaveOneOut = 3
+    };
+    ResidualType residualCutType = smoothed;
+    /// Residual window cut per chip, chips without
+    /// a window are not cut on
+    struct ResidualWindow {
+      double minX;
+      double maxX;
+      double minY;
+      double maxY;
+    };
+    std::map<std::size_t, ResidualWindow> residualCuts;
+    /// Plot the leave-one-out block
+    bool plotLeaveOneOut = false;
+    /// Plot the uncertainty analysis block
+    bool plotUncertainty = false;
+    /// Plot the global correlations block
+    bool plotCorrelations = false;
+    /// Likelihood scan step of the selection probability errors
+    double probErrorStepSize = 1e-5;
   };
 
   SimRootTrackAnalyzer(const SimRootTrackAnalyzer&) = delete;
@@ -429,17 +576,6 @@ class SimRootTrackAnalyzer {
   const Config& config() const { return m_cfg; }
 
  private:
-  /// @brief reference surface quantities of the reference surface cuts
-  enum class ReferenceSurfaceCut { vertexZ, vertexY, momentumX };
-
-  /// @brief check the reference surface window cut on the current track
-  bool passReferenceSurfaceCuts(const Options& opt,
-                                ReferenceSurfaceCut cut) const;
-
-  /// @brief index of the reference surface in the current track,
-  /// the number of track reference surfaces if the track does not have it
-  std::size_t referenceSurfaceIndex(std::size_t id) const;
-
   /// Configuration
   Config m_cfg;
 
@@ -461,6 +597,41 @@ class SimRootTrackAnalyzer {
   /// Cluster chain owner
   TChain* m_clusterChainOwner = nullptr;
 
+  /// @brief collect the event IDs present in the track tree
+  std::unordered_set<std::size_t> collectTrackEventIds();
+
+  /// @brief enable only the track tree branches
+  /// needed by the cuts and the enabled plot blocks
+  void enableTrackBranches(const Options& opt);
+
+  /// @brief fill the core plots with the current track
+  void fillCore(
+      Stats& stats,
+      const std::unordered_map<std::size_t, std::size_t>& clustersPerChip);
+
+  /// @brief fill the leave-one-out plots with the current track
+  void fillLeaveOneOut(Stats& stats);
+
+  /// @brief check the residual window cut on the current track
+  bool passResidualCuts(const Options& opt) const;
+
+  /// @brief reference surface quantities of the reference surface cuts
+  enum class ReferenceSurfaceCut { vertexZ, vertexY, momentumX };
+
+  /// @brief check the reference surface window cut on the current track
+  bool passReferenceSurfaceCuts(const Options& opt,
+                                ReferenceSurfaceCut cut) const;
+
+  /// @brief index of the reference surface in the current track,
+  /// the number of track reference surfaces if the track does not have it
+  std::size_t referenceSurfaceIndex(std::size_t id) const;
+
+  /// @brief fill the uncertainty plots with the current track
+  void fillUncertainty(Stats& stats);
+
+  /// @brief fill the global correlations plots with the current track
+  void fillCorrelations(Stats& stats);
+
  protected:
   ///--------------------------------------
   /// Cluster tree branches
@@ -473,6 +644,21 @@ class SimRootTrackAnalyzer {
 
   ///--------------------------------------
   /// Track tree branches
+
+  /// Quadrupole triplet focuing energy
+  double m_quadTripletFocusingEnergy = 0;
+
+  /// Quadrupole triplet object z
+  double m_quadTripletObjectZ = 0;
+
+  /// Quadrupole triplet image z
+  double m_quadTripletImageZ = 0;
+
+  /// Quadrupole triplet M12 transport matrix element
+  double m_quadTripletM12 = 0;
+
+  /// Quadrupole triplet M34 transport matrix element
+  double m_quadTripletM34 = 0;
 
   /// Magnet configuration as seen by track
   double m_quad1Grad = 0;

@@ -1,10 +1,11 @@
+#include <cmath>
+
 #include "SimRootTrackAnalyzer.hpp"
 
 int main() {
   std::string prefix = "alignment-sim-filtered-sig-low-rate";
 
   SimRootTrackAnalyzer::Config analyzerCfg;
-  analyzerCfg.chipIds = {10, 12, 14, 16, 18};
   analyzerCfg.clusterTreeName = "clusters";
   analyzerCfg.inClusterDir =
       "/home/romanurmanov/work/E320/E320Prototype/"
@@ -17,7 +18,11 @@ int main() {
   SimRootTrackAnalyzer analyzer(analyzerCfg);
 
   SimRootTrackAnalyzer::Stats::Options statsOpt{};
-  statsOpt.chipIds = {10, 12, 14, 16, 18};
+  statsOpt.chipIds = {8, 10, 12, 14, 16, 18};
+
+  // Constraint surface (IP measurement)
+  statsOpt.hasConstraintSurface = true;
+  statsOpt.constraintSurfaceId = 8;
 
   double chipHalfX = 14.97088;
   double chipHalfY = 6.88128;
@@ -68,6 +73,18 @@ int main() {
   statsOpt.trackHitsLocalMaxX = chipHalfX;
   statsOpt.trackHitsLocalMinY = -chipHalfY;
   statsOpt.trackHitsLocalMaxY = chipHalfY;
+
+  // Local constraint surface track hits hists parameters
+  statsOpt.constraintTrackHitsLocalBinsX = 1024;
+  statsOpt.constraintTrackHitsLocalBinsY = 512;
+  statsOpt.constraintTrackHitsLocalMinX = -0.45;
+  statsOpt.constraintTrackHitsLocalMaxX = -0.3;
+  statsOpt.constraintTrackHitsLocalMinY = 2.3;
+  statsOpt.constraintTrackHitsLocalMaxY = 2.5;
+
+  statsOpt.trackHitsLocalPhiBins = 100;
+  statsOpt.trackHitsLocalPhiMin = -M_PI / 2;
+  statsOpt.trackHitsLocalPhiMax = M_PI / 2;
 
   // Track hits error hists parameters
   statsOpt.trackHitsErrorBinsX = 1024;
@@ -168,6 +185,11 @@ int main() {
 
   analyzerOpt.nBXs = 50000;
 
+  // Plot blocks
+  analyzerOpt.plotLeaveOneOut = true;
+  analyzerOpt.plotUncertainty = true;
+  analyzerOpt.plotCorrelations = true;
+
   // No cuts
   analyzerOpt.minCapturedTrackSize = 0;
   analyzerOpt.maxCapturedTrackSize = 5;
@@ -184,4 +206,6 @@ int main() {
   analyzerOpt.referenceSurfaceCuts = {{2, {-1e9, 1e9, -1e9, 1e9, 0.0, 10.0}}};
 
   analyzer.process(analyzerOpt);
+
+  return 0;
 }
