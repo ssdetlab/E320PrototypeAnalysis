@@ -136,29 +136,29 @@ int main() {
 
   // Momentum hists parameters
   primaryRefOpt.momentumXBins = 300;
-  primaryRefOpt.momentumXMin = -0.05;
-  primaryRefOpt.momentumXMax = 0.05;
+  primaryRefOpt.momentumXMin = 0;
+  primaryRefOpt.momentumXMax = 10;
 
   primaryRefOpt.momentumYBins = 100;
   primaryRefOpt.momentumYMin = 0.03;
   primaryRefOpt.momentumYMax = 0.07;
 
   primaryRefOpt.momentumZBins = 300;
-  primaryRefOpt.momentumZMin = 0;
-  primaryRefOpt.momentumZMax = 10;
+  primaryRefOpt.momentumZMin = -0.05;
+  primaryRefOpt.momentumZMax = 0.05;
 
   // Momentum direction hists parameters
   primaryRefOpt.momentumDirXBins = 300;
-  primaryRefOpt.momentumDirXMin = -0.1;
-  primaryRefOpt.momentumDirXMax = 0.1;
+  primaryRefOpt.momentumDirXMin = 0.9;
+  primaryRefOpt.momentumDirXMax = 1;
 
   primaryRefOpt.momentumDirYBins = 1000;
   primaryRefOpt.momentumDirYMin = 0.02;
   primaryRefOpt.momentumDirYMax = 0.045;
 
   primaryRefOpt.momentumDirZBins = 300;
-  primaryRefOpt.momentumDirZMin = 0.9;
-  primaryRefOpt.momentumDirZMax = 1;
+  primaryRefOpt.momentumDirZMin = -0.1;
+  primaryRefOpt.momentumDirZMax = 0.1;
 
   primaryRefOpt.momentumPhiBins = 300;
   primaryRefOpt.momentumPhiMin = 0.02;
@@ -169,9 +169,9 @@ int main() {
   primaryRefOpt.momentumThetaMax = 1.59;
 
   // Vertex hists parameters
-  primaryRefOpt.vertexXBins = 300;
-  primaryRefOpt.vertexXMin = -100;
-  primaryRefOpt.vertexXMax = 100;
+  primaryRefOpt.vertexZBins = 300;
+  primaryRefOpt.vertexZMin = -100;
+  primaryRefOpt.vertexZMax = 100;
 
   primaryRefOpt.vertexYBins = 300;
   primaryRefOpt.vertexYMin = -100;
