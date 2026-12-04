@@ -802,9 +802,9 @@ void SimRootTrackAnalyzer::fillCore(
       const auto &vertexEst = m_vertexEst->at(primaryIdx);
       const auto &originMomentumEst = m_originMomentumEst->at(primaryIdx);
 
-      auto &rxvxHist = core.smoothedResidualsXVertexEstXHists.at(geoId);
+      auto &rxvzHist = core.smoothedResidualsXVertexEstZHists.at(geoId);
       auto &rxvyHist = core.smoothedResidualsXVertexEstYHists.at(geoId);
-      auto &ryvxHist = core.smoothedResidualsYVertexEstXHists.at(geoId);
+      auto &ryvzHist = core.smoothedResidualsYVertexEstZHists.at(geoId);
       auto &ryvyHist = core.smoothedResidualsYVertexEstYHists.at(geoId);
 
       auto &rxpyHist =
@@ -812,9 +812,9 @@ void SimRootTrackAnalyzer::fillCore(
       auto &rypyHist =
           core.smoothedResidualsYOriginMomentumEstPyHists.at(geoId);
 
-      rxvxHist.Fill(-vertexEst.Z(), smoothedRes.X());
+      rxvzHist.Fill(vertexEst.Z(), smoothedRes.X());
       rxvyHist.Fill(vertexEst.Y(), smoothedRes.X());
-      ryvxHist.Fill(-vertexEst.Z(), smoothedRes.Y());
+      ryvzHist.Fill(vertexEst.Z(), smoothedRes.Y());
       ryvyHist.Fill(vertexEst.Y(), smoothedRes.Y());
 
       rxpyHist.Fill(originMomentumEst.Py(), smoothedRes.X());
@@ -847,24 +847,24 @@ void SimRootTrackAnalyzer::fillCore(
     const auto &vertexEst = m_vertexEst->at(iref);
 
     // Momentum
-    ref.originMomentumEstPxHist.Fill(-originMomentumEst.Pz());
+    ref.originMomentumEstPxHist.Fill(originMomentumEst.Px());
     ref.originMomentumEstPyHist.Fill(originMomentumEst.Py());
-    ref.originMomentumEstPzHist.Fill(originMomentumEst.Px());
+    ref.originMomentumEstPzHist.Fill(originMomentumEst.Pz());
 
     // Momentum direction
-    ref.originMomentumEstDxHist.Fill(-originMomentumEst.Pz() /
+    ref.originMomentumEstDxHist.Fill(originMomentumEst.Px() /
                                      originMomentumEst.P());
     ref.originMomentumEstDyHist.Fill(originMomentumEst.Py() /
                                      originMomentumEst.P());
-    ref.originMomentumEstDzHist.Fill(originMomentumEst.Px() /
+    ref.originMomentumEstDzHist.Fill(originMomentumEst.Pz() /
                                      originMomentumEst.P());
 
     ref.originMomentumEstPhiHist.Fill(originMomentumEst.Phi());
     ref.originMomentumEstThetaHist.Fill(originMomentumEst.Theta());
 
     // Vertex
-    ref.vertexEstXYHist.Fill(-vertexEst.Z(), vertexEst.Y());
-    ref.vertexEstXHist.Fill(-vertexEst.Z());
+    ref.vertexEstZYHist.Fill(vertexEst.Z(), vertexEst.Y());
+    ref.vertexEstZHist.Fill(vertexEst.Z());
     ref.vertexEstYHist.Fill(vertexEst.Y());
   }
 }
@@ -1383,15 +1383,15 @@ void SimRootTrackAnalyzer::Stats::Core::init(const std::string &prefix,
              refOpt.momentumThetaMin, refOpt.momentumThetaMax);
 
     // Vertex
-    std::string nameVertexEstXYHist = prefix + "VertexEstXY" + refSuffix;
-    ref.vertexEstXYHist =
-        TH2D(nameVertexEstXYHist.c_str(), nameVertexEstXYHist.c_str(),
-             refOpt.vertexXBins, refOpt.vertexXMin, refOpt.vertexXMax,
+    std::string nameVertexEstZYHist = prefix + "VertexEstZY" + refSuffix;
+    ref.vertexEstZYHist =
+        TH2D(nameVertexEstZYHist.c_str(), nameVertexEstZYHist.c_str(),
+             refOpt.vertexZBins, refOpt.vertexZMin, refOpt.vertexZMax,
              refOpt.vertexYBins, refOpt.vertexYMin, refOpt.vertexYMax);
-    std::string nameVertexEstXHist = prefix + "VertexEstX" + refSuffix;
-    ref.vertexEstXHist =
-        TH1D(nameVertexEstXHist.c_str(), nameVertexEstXHist.c_str(),
-             refOpt.vertexXBins, refOpt.vertexXMin, refOpt.vertexXMax);
+    std::string nameVertexEstZHist = prefix + "VertexEstZ" + refSuffix;
+    ref.vertexEstZHist =
+        TH1D(nameVertexEstZHist.c_str(), nameVertexEstZHist.c_str(),
+             refOpt.vertexZBins, refOpt.vertexZMin, refOpt.vertexZMax);
     std::string nameVertexEstYHist = prefix + "VertexEstY" + refSuffix;
     ref.vertexEstYHist =
         TH1D(nameVertexEstYHist.c_str(), nameVertexEstYHist.c_str(),
@@ -1444,11 +1444,11 @@ void SimRootTrackAnalyzer::Stats::Core::init(const std::string &prefix,
               opt.trackHitsLocalPhiMin, opt.trackHitsLocalPhiMax,
               opt.residualsYBins, opt.residualsYMin, opt.residualsYMax)});
 
-    std::string rxvxName =
-        prefix + "SmoothedResidualsXVertexEstX" + std::to_string(id);
-    smoothedResidualsXVertexEstXHists.insert(
-        {id, TH2D(rxvxName.c_str(), rxvxName.c_str(), primaryOpt.vertexXBins,
-                  primaryOpt.vertexXMin, primaryOpt.vertexXMax,
+    std::string rxvzName =
+        prefix + "SmoothedResidualsXVertexEstZ" + std::to_string(id);
+    smoothedResidualsXVertexEstZHists.insert(
+        {id, TH2D(rxvzName.c_str(), rxvzName.c_str(), primaryOpt.vertexZBins,
+                  primaryOpt.vertexZMin, primaryOpt.vertexZMax,
                   opt.residualsXBins, opt.residualsXMin, opt.residualsXMax)});
     std::string rxvyName =
         prefix + "SmoothedResidualsXVertexEstY" + std::to_string(id);
@@ -1456,11 +1456,11 @@ void SimRootTrackAnalyzer::Stats::Core::init(const std::string &prefix,
         {id, TH2D(rxvyName.c_str(), rxvyName.c_str(), primaryOpt.vertexYBins,
                   primaryOpt.vertexYMin, primaryOpt.vertexYMax,
                   opt.residualsXBins, opt.residualsXMin, opt.residualsXMax)});
-    std::string ryvxName =
-        prefix + "SmoothedResidualsYVertexEstX" + std::to_string(id);
-    smoothedResidualsYVertexEstXHists.insert(
-        {id, TH2D(ryvxName.c_str(), ryvxName.c_str(), primaryOpt.vertexXBins,
-                  primaryOpt.vertexXMin, primaryOpt.vertexXMax,
+    std::string ryvzName =
+        prefix + "SmoothedResidualsYVertexEstZ" + std::to_string(id);
+    smoothedResidualsYVertexEstZHists.insert(
+        {id, TH2D(ryvzName.c_str(), ryvzName.c_str(), primaryOpt.vertexZBins,
+                  primaryOpt.vertexZMin, primaryOpt.vertexZMax,
                   opt.residualsYBins, opt.residualsYMin, opt.residualsYMax)});
     std::string ryvyName =
         prefix + "SmoothedResidualsYVertexEstY" + std::to_string(id);
@@ -1599,9 +1599,9 @@ void SimRootTrackAnalyzer::Stats::Core::normalize(std::size_t nBXs,
     smoothedResidualsXTrackHitsLocalPhiHists.at(geoId).Scale(1.0 / nBXs);
     smoothedResidualsYTrackHitsLocalPhiHists.at(geoId).Scale(1.0 / nBXs);
 
-    smoothedResidualsXVertexEstXHists.at(geoId).Scale(1.0 / nBXs);
+    smoothedResidualsXVertexEstZHists.at(geoId).Scale(1.0 / nBXs);
     smoothedResidualsXVertexEstYHists.at(geoId).Scale(1.0 / nBXs);
-    smoothedResidualsYVertexEstXHists.at(geoId).Scale(1.0 / nBXs);
+    smoothedResidualsYVertexEstZHists.at(geoId).Scale(1.0 / nBXs);
     smoothedResidualsYVertexEstYHists.at(geoId).Scale(1.0 / nBXs);
 
     smoothedResidualsXOriginMomentumEstPyHists.at(geoId).Scale(1.0 / nBXs);
@@ -1625,8 +1625,8 @@ void SimRootTrackAnalyzer::Stats::Core::normalize(std::size_t nBXs,
     ref.originMomentumEstPhiHist.Scale(1.0 / nBXs);
     ref.originMomentumEstThetaHist.Scale(1.0 / nBXs);
 
-    ref.vertexEstXYHist.Scale(1.0 / nBXs);
-    ref.vertexEstXHist.Scale(1.0 / nBXs);
+    ref.vertexEstZYHist.Scale(1.0 / nBXs);
+    ref.vertexEstZHist.Scale(1.0 / nBXs);
     ref.vertexEstYHist.Scale(1.0 / nBXs);
   }
 }
@@ -1989,21 +1989,21 @@ void SimRootTrackAnalyzer::Stats::Core::print(TCanvas &c,
   cfgMomTheta.xNDivisions = 5;
 
   // Vertex
-  HistPainterConfig cfgVxVy;
-  cfgVxVy.stats = true;
-  cfgVxVy.xTitle = "v_{x}, [mm]";
-  cfgVxVy.yTitle = "v_{y}, [mm]";
-  cfgVxVy.option = "col";
+  HistPainterConfig cfgVzVy;
+  cfgVzVy.stats = true;
+  cfgVzVy.xTitle = "v_{z}, [mm]";
+  cfgVzVy.yTitle = "v_{y}, [mm]";
+  cfgVzVy.option = "col";
 
-  HistPainterConfig cfgVx;
-  cfgVx.canvasXSize = 10000;
-  cfgVx.canvasYSize = 10000. / 2;
-  cfgVx.stats = true;
-  cfgVx.xTitle = "v_{x}, [mm]";
-  cfgVx.yTitle = "Tracks/BX";
-  cfgVx.stats = true;
-  cfgVx.xAdjustDivisions = true;
-  cfgVx.xNDivisions = 5;
+  HistPainterConfig cfgVz;
+  cfgVz.canvasXSize = 10000;
+  cfgVz.canvasYSize = 10000. / 2;
+  cfgVz.stats = true;
+  cfgVz.xTitle = "v_{z}, [mm]";
+  cfgVz.yTitle = "Tracks/BX";
+  cfgVz.stats = true;
+  cfgVz.xAdjustDivisions = true;
+  cfgVz.xNDivisions = 5;
 
   HistPainterConfig cfgVy;
   cfgVy.canvasXSize = 10000;
@@ -2028,9 +2028,9 @@ void SimRootTrackAnalyzer::Stats::Core::print(TCanvas &c,
     saveHist(c, cOption,
              {{ref.originMomentumEstPhiHist, cfgMomPhi},
               {ref.originMomentumEstThetaHist, cfgMomTheta}});
-    saveHist(c, cOption, {ref.vertexEstXYHist, cfgVxVy});
+    saveHist(c, cOption, {ref.vertexEstZYHist, cfgVzVy});
     saveHist(c, cOption,
-             {{ref.vertexEstXHist, cfgVx}, {ref.vertexEstYHist, cfgVy}});
+             {{ref.vertexEstZHist, cfgVz}, {ref.vertexEstYHist, cfgVy}});
   }
 
   // Track residuals vs track hit parameters
@@ -2105,12 +2105,12 @@ void SimRootTrackAnalyzer::Stats::Core::print(TCanvas &c,
   saveHist(c, cOption, ryhphiHists);
 
   // Track residuals vs track parameters
-  HistPainterConfig cfgRxVx;
-  cfgRxVx.canvasXSize = 10000;
-  cfgRxVx.canvasYSize = 10000. / chipIds_.size();
-  cfgRxVx.xTitle = "v^{est}_{x}, [mm]";
-  cfgRxVx.yTitle = "x^{hit} - x^{est}, [mm]";
-  cfgRxVx.option = "col";
+  HistPainterConfig cfgRxVz;
+  cfgRxVz.canvasXSize = 10000;
+  cfgRxVz.canvasYSize = 10000. / chipIds_.size();
+  cfgRxVz.xTitle = "v^{est}_{z}, [mm]";
+  cfgRxVz.yTitle = "x^{hit} - x^{est}, [mm]";
+  cfgRxVz.option = "col";
 
   HistPainterConfig cfgRxVy;
   cfgRxVy.canvasXSize = 10000;
@@ -2119,12 +2119,12 @@ void SimRootTrackAnalyzer::Stats::Core::print(TCanvas &c,
   cfgRxVy.yTitle = "x^{hit} - x^{est}, [mm]";
   cfgRxVy.option = "col";
 
-  HistPainterConfig cfgRyVx;
-  cfgRyVx.canvasXSize = 10000;
-  cfgRyVx.canvasYSize = 10000. / chipIds_.size();
-  cfgRyVx.xTitle = "v^{est}_{x}, [mm]";
-  cfgRyVx.yTitle = "y^{hit} - y^{est}, [mm]";
-  cfgRyVx.option = "col";
+  HistPainterConfig cfgRyVz;
+  cfgRyVz.canvasXSize = 10000;
+  cfgRyVz.canvasYSize = 10000. / chipIds_.size();
+  cfgRyVz.xTitle = "v^{est}_{z}, [mm]";
+  cfgRyVz.yTitle = "y^{hit} - y^{est}, [mm]";
+  cfgRyVz.option = "col";
 
   HistPainterConfig cfgRyVy;
   cfgRyVy.canvasXSize = 10000;
@@ -2147,25 +2147,25 @@ void SimRootTrackAnalyzer::Stats::Core::print(TCanvas &c,
   cfgRyPy.yTitle = "y^{hit} - y^{est}, [mm]";
   cfgRyPy.option = "col";
 
-  std::vector<std::pair<TH1 &, HistPainterConfig>> rxvxHists;
+  std::vector<std::pair<TH1 &, HistPainterConfig>> rxvzHists;
   std::vector<std::pair<TH1 &, HistPainterConfig>> rxvyHists;
-  std::vector<std::pair<TH1 &, HistPainterConfig>> ryvxHists;
+  std::vector<std::pair<TH1 &, HistPainterConfig>> ryvzHists;
   std::vector<std::pair<TH1 &, HistPainterConfig>> ryvyHists;
   std::vector<std::pair<TH1 &, HistPainterConfig>> rxpyHists;
   std::vector<std::pair<TH1 &, HistPainterConfig>> rypyHists;
   for (std::size_t id : chipIds_) {
-    rxvxHists.push_back({smoothedResidualsXVertexEstXHists.at(id), cfgRxVx});
+    rxvzHists.push_back({smoothedResidualsXVertexEstZHists.at(id), cfgRxVz});
     rxvyHists.push_back({smoothedResidualsXVertexEstYHists.at(id), cfgRxVy});
-    ryvxHists.push_back({smoothedResidualsYVertexEstXHists.at(id), cfgRyVx});
+    ryvzHists.push_back({smoothedResidualsYVertexEstZHists.at(id), cfgRyVz});
     ryvyHists.push_back({smoothedResidualsYVertexEstYHists.at(id), cfgRyVy});
     rxpyHists.push_back(
         {smoothedResidualsXOriginMomentumEstPyHists.at(id), cfgRxPy});
     rypyHists.push_back(
         {smoothedResidualsYOriginMomentumEstPyHists.at(id), cfgRyPy});
   }
-  saveHist(c, cOption, rxvxHists);
+  saveHist(c, cOption, rxvzHists);
   saveHist(c, cOption, rxvyHists);
-  saveHist(c, cOption, ryvxHists);
+  saveHist(c, cOption, ryvzHists);
   saveHist(c, cOption, ryvyHists);
   saveHist(c, cOption, rxpyHists);
   saveHist(c, cOption, rypyHists);

@@ -148,7 +148,8 @@ class SimRootTrackAnalyzer {
       double pullsYMin;
       double pullsYMax;
 
-      /// Reference surface hists parameters
+      /// Reference surface hists parameters,
+      /// in the Acts global frame (x along the beam line)
       struct ReferenceSurfaceOptions {
         /// Momentum hists parameters
         std::size_t momentumXBins;
@@ -185,9 +186,9 @@ class SimRootTrackAnalyzer {
         double momentumThetaMax;
 
         /// Vertex hists parameters
-        std::size_t vertexXBins;
-        double vertexXMin;
-        double vertexXMax;
+        std::size_t vertexZBins;
+        double vertexZMin;
+        double vertexZMax;
 
         std::size_t vertexYBins;
         double vertexYMin;
@@ -309,8 +310,8 @@ class SimRootTrackAnalyzer {
         TH1D originMomentumEstThetaHist;
 
         /// Vertex
-        TH2D vertexEstXYHist;
-        TH1D vertexEstXHist;
+        TH2D vertexEstZYHist;
+        TH1D vertexEstZHist;
         TH1D vertexEstYHist;
       };
 
@@ -326,9 +327,9 @@ class SimRootTrackAnalyzer {
       std::map<std::size_t, TH2D> smoothedResidualsYTrackHitsLocalPhiHists;
 
       /// Track residuals vs track parameters
-      std::map<std::size_t, TH2D> smoothedResidualsXVertexEstXHists;
+      std::map<std::size_t, TH2D> smoothedResidualsXVertexEstZHists;
       std::map<std::size_t, TH2D> smoothedResidualsXVertexEstYHists;
-      std::map<std::size_t, TH2D> smoothedResidualsYVertexEstXHists;
+      std::map<std::size_t, TH2D> smoothedResidualsYVertexEstZHists;
       std::map<std::size_t, TH2D> smoothedResidualsYVertexEstYHists;
 
       std::map<std::size_t, TH2D> smoothedResidualsXOriginMomentumEstPyHists;
