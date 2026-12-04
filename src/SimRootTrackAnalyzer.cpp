@@ -448,12 +448,9 @@ void SimRootTrackAnalyzer::process(const Options &opt) {
   std::cout << "COLLECTING TRACK EVENT IDS\n";
   std::unordered_set<std::size_t> trackEventIds = collectTrackEventIds();
 
-  // The constraint surface has no clusters
   std::vector<std::size_t> clusterChipIds;
   for (std::size_t id : opt.statsOpt.chipIds) {
-    if (!opt.statsOpt.isConstraintSurface(id)) {
-      clusterChipIds.push_back(id);
-    }
+    clusterChipIds.push_back(id);
   }
 
   std::cout << "COLLECTING CLUSTER OCCUPANCY\n";
@@ -467,6 +464,9 @@ void SimRootTrackAnalyzer::process(const Options &opt) {
   for (std::size_t i = 0; i < m_clusterTree->GetEntries(); i++) {
     m_clusterTree->GetEntry(i);
     if (!trackEventIds.contains(m_clusterEventId)) {
+      continue;
+    }
+    if (!clustersPerEventPerChip.at(m_clusterEventId).contains(m_geoId)) {
       continue;
     }
     clustersPerEventPerChip.at(m_clusterEventId).at(m_geoId)++;
